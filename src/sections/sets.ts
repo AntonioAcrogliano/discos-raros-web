@@ -49,7 +49,7 @@ export async function openSets(o: SetsOptions) {
     return;
   }
   if (!p.body.isConnected) return;
-  status.textContent = 'UN SET NUEVO POR SEMANA, CADA UNO DE UN PALO DISTINTO. ELEGI UNO Y SUENA EN LA PISTA.';
+  status.remove();
   const list = el('div', 'sets');
   const playing = o.playing();
   for (const s of sets) {

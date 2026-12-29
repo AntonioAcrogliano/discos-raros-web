@@ -139,9 +139,13 @@ async function main() {
     let stopped = false;
     let stop = () => {};
     setChrome(false);
-    void load().then((game) => {
+    load().then((game) => {
       if (stopped) game.stop();
       else stop = () => game.stop();
+    }, () => {
+      if (stopped) return;
+      exit();
+      showHint([['EL JUEGO', 'NO CARGO'], ['PROBA', 'DE NUEVO']]);
     });
     return () => {
       stopped = true;
@@ -155,6 +159,8 @@ async function main() {
 
   await adentro;
   setChrome(true);
+  // En el celu se camina con la palanca (antes de las secciones: si se entra derecho a un juego, él la esconde).
+  if (isTouch()) mountStick((x, y) => room.steer(x, y));
   mountUi([
     { path: 'escritorio', label: 'SALIR', icon: ICONS.salir, open: () => location.assign('/') },
     { path: 'sets', label: 'DISCOS', icon: ICONS.disco, open: () => openSets({ playing: () => room.playing()?.id ?? null, play: (s) => void sets.then((list) => room.play(s, list)) }) },
@@ -176,8 +182,6 @@ async function main() {
   // El chat se conecta recién adentro: los mensajes nuevos salen en un globito arriba de quien los escribió.
   chat.onArrive((list) => list.forEach((m) => room.say(m.raro, m.text)));
   chat.start();
-  // En el celu se camina con la palanca.
-  if (isTouch()) mountStick((x, y) => room.steer(x, y));
   mounted = true;
   if (invite) inviteToShare();
   // La pista pudo llegar (o el raro crearse en la puerta) antes de que existiera la barra: se actualiza su cartel.

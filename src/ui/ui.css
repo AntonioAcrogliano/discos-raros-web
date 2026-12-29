@@ -331,6 +331,38 @@
   .panel-foot { display: none; }
 }
 
+/* Con el dedo: botones que se acierten. */
+@media (pointer: coarse) {
+  .suena .controles .btn { min-height: 40px; display: grid; place-items: center; }
+  .vol-tira { height: 30px; }
+  .vol-mudo { padding: 9px 6px 8px; }
+  .muestra { width: 34px; height: 34px; }
+  .ficha { min-height: 34px; }
+}
+.creador-pie p:empty { display: none; }
+/* Celu acostado: la barra entra entera, las acciones en dos columnas y el creador a todo el alto. */
+@media (max-height: 480px) and (orientation: landscape) {
+  .navbar { bottom: env(safe-area-inset-bottom); max-width: 100%; }
+  .navbar .btn { gap: 6px; padding: 13px 9px 12px; font-size: 8px; }
+  .acciones { grid-template-columns: auto auto; bottom: calc(56px + env(safe-area-inset-bottom)); }
+  .palanca { bottom: calc(58px + env(safe-area-inset-bottom)); }
+  .panel-wrap.dock { grid-template-rows: minmax(0, 1fr); place-items: stretch start; padding: 0 0 env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  .panel-wrap.dock .panel { width: min(50vw, 480px); max-height: none; }
+  .panel-wrap.dock .panel-title { padding: 4px 6px 3px 10px; font-size: 9px; }
+  .panel-wrap.dock .panel-body { padding: 8px 8px 8px 12px; }
+  .creador { gap: 7px; grid-template-columns: 3fr 2fr; }
+  .creador > * { grid-column: 1 / -1; min-width: 0; }
+  .creador > .creador-nombre { grid-column: 1; gap: 7px; }
+  .creador > .creador-frase { grid-column: 2; align-self: center; }
+  .pestanas { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .opciones { min-height: 0; }
+  .fichas.grandes { gap: 6px; }
+  .fichas.grandes .ficha { padding: 9px 4px 8px; font-size: 8px; }
+  .creador-pie { bottom: -8px; margin-bottom: -8px; padding: 6px 4px 8px; grid-template-columns: auto 1fr; align-items: center; }
+  .creador-pie > div:empty { display: none; }
+}
+@media (max-width: 560px) and (max-height: 700px) { .panel-wrap.dock .panel { max-height: 66dvh; } }
+
 /* Sin animaciones para quien las tiene apagadas en el sistema. */
 @media (prefers-reduced-motion: reduce) {
   .panel, .eq i, .suena .titulo.corre span, .btn.llamar { animation: none; }

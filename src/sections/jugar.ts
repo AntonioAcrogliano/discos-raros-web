@@ -4,8 +4,8 @@ import { el, isTouch } from '../ui/dom';
 import { openPanel } from '../ui/shell';
 
 const JUEGOS = [
-  { path: 'pelea', name: 'DISCOS VS RAROS', what: 'PELEA 1 CONTRA LA CPU, AL MEJOR DE 3 ROUNDS. GOLPES, AGARRES, VINILOS, HUMO Y VOMITO.' },
-  { path: 'futbol', name: 'CABEZAZOS', what: 'FUTBOL DE CABEZONES. 60 SEGUNDOS, TIRO VINILO Y GOL DE ORO.' },
+  { path: 'pelea', name: 'DISCOS VS RAROS', what: 'PELEA' },
+  { path: 'futbol', name: 'CABEZAZOS', what: 'FUTBOL' },
 ];
 
 /** Menú de juegos: se sale al patio del boliche, donde la música llega más baja. */

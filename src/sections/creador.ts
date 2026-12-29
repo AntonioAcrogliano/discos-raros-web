@@ -222,7 +222,6 @@ export function openCreador(o: CreadorOptions) {
     outfits.append(b);
   }
   const outfitsPage = el('div', 'opciones', [
-    el('p', 'aviso', 'ELEGI UN CONJUNTO Y DESPUES CAMBIALE LO QUE QUIERAS EN LAS OTRAS PESTAÑAS.'),
     outfits,
   ]);
 
@@ -267,7 +266,7 @@ export function openCreador(o: CreadorOptions) {
   const share = el('a', 'btn', 'COMPARTIR');
   share.href = '#/compartir';
   share.addEventListener('click', () => sfx.select());
-  const status = el('p', 'aviso', o.door ? 'SIN RARO NO SE ENTRA. ARMATE Y PASAS.' : mine ? 'YA ESTAS EN LA PISTA. PODES CAMBIARTE CUANDO QUIERAS.' : 'ARMATE Y QUEDAS BAILANDO EN LA PISTA PARA SIEMPRE.');
+  const status = el('p', 'aviso', '');
   status.setAttribute('role', 'status');
   const captcha = el('div');
   const turnstile = mountTurnstile(captcha);
