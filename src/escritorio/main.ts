@@ -5,7 +5,10 @@ import { sfx, unlockAudio } from '../style-kit/sfx';
 import { alCambiar, datos, pista, sets } from './datos';
 import './escritorio.css';
 import { FOTOS } from './fotos';
+import { montarPaint } from './paint';
 import { abrirPerfil, abrirRaros } from './raros';
+import { abrirRitmos } from './ritmos';
+import { soltarRaros } from './sueltos';
 import { type Programa, arrancar, capa, h, img, ir, tareas } from './ventanas';
 
 /**
@@ -136,9 +139,13 @@ const PROGRAMAS = [
   p('raros', 'Raros', 'perfil', 700, 540, abrirRaros),
   p('chat', 'Chat', 'chat', 420, 520, abrirChat),
   p('juegos', 'Juegos', 'juegos', 600, 330, abrirJuegos),
+  p('ritmos', 'Ritmos', 'ritmos', 520, 420, abrirRitmos),
   p('info', 'Discos Raros', 'info', 480, 420, abrirInfo),
   p('raro', 'Perfil', 'perfil', 600, 440, abrirPerfil),
 ];
+const VISIBLES = PROGRAMAS.filter((x) => x.id !== 'raro');
+/** El Paint no es una ventana: se dibuja sobre el fondo (paint.ts), con su dirección (#/paint). */
+const PAINT = { id: 'paint', titulo: 'Paint', icono: 'paint' };
 // Las direcciones de antes, cuando todo vivía adentro del boliche.
 const ANTES: Record<string, string> = { '#/jugar': '#/juegos', '#/contacto': '#/info' };
 if (ANTES[location.hash]) history.replaceState(null, '', ANTES[location.hash]);
@@ -170,7 +177,7 @@ const duo = h('button', { type: 'button', className: 'duo', 'aria-label': 'Quié
 const menu = h('nav', { className: 'menu', hidden: true });
 const quien = h('button', { type: 'button', className: 'quien-menu', onclick: () => ir(datos.mine ? `raro/${datos.mine.id}` : 'crear') });
 const apagado = h('button', { type: 'button', className: 'apagado', 'aria-label': 'Prender', hidden: true, onclick: () => { sfx.on(); apagado.hidden = true; } }, 'Tocá para prender');
-menu.append(quien, h('div', { className: 'menu-lista' }, h('button', { type: 'button', className: 'destacado', onclick: () => aBoliche() }, img('boliche'), 'Boliche'), ...PROGRAMAS.slice(0, 7).map((x) => h('button', { type: 'button', onclick: () => ir(x.id) }, img(x.icono), x.titulo))),
+menu.append(quien, h('div', { className: 'menu-lista' }, h('button', { type: 'button', className: 'destacado', onclick: () => aBoliche() }, img('boliche'), 'Boliche'), ...[...VISIBLES, PAINT].map((x) => h('button', { type: 'button', onclick: () => ir(x.id) }, img(x.icono), x.titulo))),
   h('footer', {}, ...REDES.map((r) => externo(r.href, r.cls, r.name.charAt(0) + r.name.slice(1).toLowerCase())), h('button', { type: 'button', onclick: () => { sfx.off(); apagado.hidden = false; } }, 'Apagar')));
 const inicio = h('button', { type: 'button', className: 'inicio', 'aria-expanded': 'false', onclick: () => { sfx.select(); abrirMenu(Boolean(menu.hidden)); } }, h('img', { src: '/escritorio/chat.webp', alt: '' }), 'Inicio');
 const abrirMenu = (si: boolean) => {
@@ -191,8 +198,13 @@ alCambiar(saludar);
 saludar();
 void pista;
 
-document.body.append(
-  h('main', { className: 'fondo' }, h('h1', {}, 'Discos Raros'), boliche, duo,
-    h('div', { className: 'iconos' }, ...PROGRAMAS.slice(0, 7).map((x) => icono(x.titulo, x.icono, () => ir(x.id))), icono('No tocar', 'notocar', noTocar))),
-  capa, errores, menu, h('div', { className: 'taskbar' }, inicio, tareas, hora), apagado, h('div', { className: 'telon' }));
+const fondo = h('main', { className: 'fondo' }, h('h1', {}, 'Discos Raros'), boliche, duo,
+    h('div', { className: 'iconos' }, ...[...VISIBLES, PAINT].map((x) => icono(x.titulo, x.icono, () => ir(x.id))), icono('No tocar', 'notocar', noTocar)));
+document.body.append(fondo, montarPaint(fondo), capa, errores, menu, h('div', { className: 'taskbar' }, inicio, tareas, hora), apagado, h('div', { className: 'telon' }));
+// El cartel del boliche no ataja los toques (abajo suele haber un raro): si no había nadie, entra.
+fondo.addEventListener('click', (e) => {
+  const c = boliche.querySelector('span')!.getBoundingClientRect();
+  if (e.target === fondo && e.clientX > c.left && e.clientX < c.right && e.clientY > c.top && e.clientY < c.bottom) aBoliche();
+});
 arrancar(PROGRAMAS);
+void soltarRaros(fondo, boliche);

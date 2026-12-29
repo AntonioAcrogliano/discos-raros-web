@@ -1,6 +1,7 @@
 import bpy, sys, math
 from mathutils import Vector
 OUT, LOGO, QUE = sys.argv[sys.argv.index('--')+1:][:3]
+import os; OUT, LOGO = os.path.abspath(OUT), os.path.abspath(LOGO)
 S=bpy.context.scene; S.render.engine='BLENDER_EEVEE' if 'BLENDER_EEVEE' in [e.identifier for e in bpy.types.RenderSettings.bl_rna.properties['engine'].enum_items] else 'BLENDER_EEVEE_NEXT'
 S.view_settings.view_transform='Standard'; S.render.film_transparent=True; S.render.filter_size=0.6
 S.world=bpy.data.worlds.new('w'); S.world.use_nodes=True; S.world.node_tree.nodes['Background'].inputs[0].default_value=(.55,.62,.75,1); S.world.node_tree.nodes['Background'].inputs[1].default_value=.75
@@ -71,6 +72,15 @@ def papelera():
     for i in range(14):
         a=2*math.pi*(i+.5)/14
         if math.sin(a)<.3: cyl(math.cos(a)*.6,math.sin(a)*.6,-.2,.025,1.1,mat('#2f6aa8'),(math.sin(a)*-.13,math.cos(a)*.13,0),5)
+def ritmos():
+    box(0,0,0,1.7,.4,1.3,mat('#3a4150',.4),.06); box(0,-.2,.42,1.5,.06,.26,mat(NE,.3),.02); box(-.32,-.24,.42,.7,.04,.14,mat('#7dff6a',.3,1.2))
+    for i in range(2): cyl(.28+i*.32,-.26,.42,.1,.12,mat(CR),F,14)
+    c=[ROJO,AM,'#4fd0ff','#7dff6a','#ff8fd0','#ff8a1f',CR,'#8a3ab0']
+    for i in range(8): box(-.57+(i%4)*.38,-.25,.02-(i//4)*.38,.3,.14,.3,mat(c[i],.4,.25),.03)
+def paint():
+    cyl(0,.1,-.05,.84,.14,mat('#d9a566',.6),F,22,bev=.03); cyl(.34,-.02,-.42,.17,.16,mat('#7a5a34',.8),F,14)
+    for x,z,h in ((-.5,.1,ROJO),(-.32,.46,AM),(.08,.56,'#2f9e44'),(-.4,-.36,'#4fd0ff'),(-.02,-.56,'#8a3ab0')): sph(x,-.04,z,.17,mat(h,.25),10,7,(1,.6,1))
+    r=(0,.7,0); box(.36,-.32,.3,.13,.13,1.15,mat('#2a63e0',.35),.03,r); box(-.09,-.32,-.24,.15,.15,.24,mat('#c9ced8',.25,0,.5),.02,r); cyl(-.24,-.32,-.42,.09,.3,mat(ROJO,.5),(0,.7+math.pi,0),10,.02)
 def notocar():
     cyl(0,0,-.42,.85,.4,mat(AM,.5),n=8,bev=.04); cyl(0,0,-.18,.62,.12,mat(NE),n=20); cyl(0,0,.02,.5,.36,mat(ROJO,.25,.4),n=20,bev=.08)
 def muneco(x,z,k,piel,rem,pan,pelo):

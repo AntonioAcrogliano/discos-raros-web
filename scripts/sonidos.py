@@ -1,7 +1,7 @@
 """Fabrica los sonidos del sitio (menús y juegos): python scripts/sonidos.py [carpeta-demo]
 
 Todo sale de acá, sin muestras de nadie: batería, acordes de rave, púa, scratch y freno de bandeja,
-afinados en la misma tonalidad (la menor). Deja public/sonidos/menu.wav y juegos.wav (todos los
+afinados en la misma tonalidad (la menor). Deja public/sonidos/menu.wav, juegos.wav y ritmos.wav (todos los
 sonidos en fila) y src/style-kit/sonidos.ts (dónde empieza y cuánto dura cada uno).
 Con una carpeta como argumento deja además un demo.mp3 para escucharlos de corrido.
 """
@@ -122,6 +122,14 @@ def eructo(d=0.62):
     t = T(d); f = 88 - 34 * t / d + 9 * np.sin(2 * np.pi * 13 * t) + np.interp(t, np.arange(0, d + .02, .02), rng.uniform(-9, 9, len(np.arange(0, d + .02, .02))))
     x = sierra(f, d) + 0.3 * ruido(d); ab = np.sin(np.pi * t / d)
     return sucio(filtro(x, 'bandpass', [280, 620]) * 1.6 + filtro(x, 'bandpass', [750, 1250]) * ab, 2.2) * np.minimum(t / 0.02, 1) * np.minimum((d - t) / 0.12, 1) * (0.7 + 0.3 * np.sin(2 * np.pi * 26 * t))
+def bajo(n, d=0.3):
+    """Bajo ácido: sierra con el filtro que se cierra."""
+    x = sierra(nota(n), d); y = 0
+    for f, tau in ((260, 0.3), (700, 0.09), (1700, 0.04)): y = y + filtro(x, 'bandpass', [f * 0.6, f * 1.5]) * cae(d, tau)
+    return sucio(filtro(x, 'lowpass', 200) * cae(d, 0.16) + y, 2.4) * np.minimum((d - T(d)) / 0.02, 1)
+def grito(a, b, d):
+    t = T(d); f = a + (b - a) * (t / d) ** 0.7 + 14 * np.sin(2 * np.pi * 9 * t); x = sierra(f, d)
+    return sum(v * filtro(x, 'bandpass', q) for v, q in ((1, [560, 900]), (0.8, [1100, 1600]), (0.4, [2400, 3200]))) * np.minimum(t / 0.015, 1) * np.minimum((d - t) / 0.08, 1)
 ida = lambda a, b: (lambda u: a + (b - a) * np.sin(u * np.pi / 2))
 vaiven = lambda a, amp, n: (lambda u: a + amp * (1 - np.cos(2 * np.pi * n * u)) / 2)
 
@@ -137,6 +145,8 @@ MENU = {
     'error': (suma((0, 1, cencerro()), (0, 0.5, tom(110, 0.2))), 0.7),
     'entrar': (sala(suma((0, 0.7, scratch(0.24, vaiven(0.2, 0.3, 1.5))), (0.24, 1, stab(MENOR, 0.16, 0.06)), (0.24, 0.8, bombo()), (0.42, 0.8, stab(MAYOR, 0.14, 0.05)), (0.42, 0.5, caja()), (0.54, 1, stab((3, 7, 10, 15), 0.6, 0.2)), (0.54, 0.9, bombo()), (0.54, 0.35, platillo(0.8))), 0.35, 0.5), 0.9),
     'prender': (sala(suma((0, 0.6, fritura(1.5)), (0, 0.6, bombo(0.2, 55, 60, 0.05)), (0.25, 0.7, pianito(12)), (0.4, 0.7, pianito(7)), (0.55, 0.7, pianito(15)), (0.7, 0.9, pianito(19, 0.9)), (0.7, 0.55, stab(MAYOR, 0.7, 0.28, 2600)), (0.7, 0.6, bombo())), 0.5, 0.4), 0.8),
+    'alzar': (grito(260, 620, 0.2), 0.5), 'volar': (grito(560, 240, 0.55), 0.55), 'aterriza': (suma((0, 1, tom(80, 0.2)), (0, 0.4, caja(0.07))), 0.7),
+    'spray': (filtro(ruido(0.12), 'highpass', 2200) * np.sin(np.pi * T(0.12) / 0.12), 0.35),
     'apagar': (suma((0, 1, freno(suma(*[(k * 0.17, 0.8, bombo(0.17)) for k in range(0, 6, 2)], *[(k * 0.17, 0.6, stab(MENOR, 0.17, 0.09)) for k in range(6)]), 1.2)), (1.1, 0.5, pua())), 0.8),
 }
 JUEGOS = {
@@ -163,6 +173,12 @@ JUEGOS = {
     'final': (suma((0, 1, silbato(0.2)), (0.28, 1, silbato(0.2)), (0.56, 1, silbato(0.6))), 0.55),
 }
 
+# La caja de ritmos del escritorio (una pista por sonido, en este orden).
+RITMOS = {
+    'bombo': (bombo(0.36, 46, 190, 0.12), 0.95), 'caja': (caja(), 0.75), 'palmas': (sala(aplauso(), 0.25, 0.6), 0.75), 'hat': (hat(), 0.4),
+    'platillo': (hat(0.3, 0.09), 0.4), 'bajo': (bajo(-24), 0.8), 'acorde': (sala(stab(MENOR, 0.32, 0.1), 0.3, 0.5), 0.7), 'scratch': (scratch(0.22, vaiven(0.2, 0.22, 1.5)), 0.6),
+}
+
 def listo(x, pico):
     x = resample_poly(filtro(x, 'highpass', 30), 1, 2)
     fin = np.nonzero(np.abs(x) > np.abs(x).max() * 0.004)[0][-1] + 1
@@ -177,7 +193,7 @@ def escribe(ruta, x):
 if __name__ == '__main__':
     (RAIZ / 'public/sonidos').mkdir(exist_ok=True)
     hueco, ts, demo = np.zeros(int(0.03 * OUT)), [], []
-    for archivo, lista in (('menu', MENU), ('juegos', JUEGOS)):
+    for archivo, lista in (('menu', MENU), ('juegos', JUEGOS), ('ritmos', RITMOS)):
         fila, i, mapa = [], 0, []
         for n, (x, pico) in lista.items():
             y = listo(x, pico)

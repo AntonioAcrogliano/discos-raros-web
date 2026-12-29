@@ -108,3 +108,25 @@ export function foto(look: Look, a: HTMLCanvasElement) {
   };
   requestAnimationFrame(una);
 }
+
+/** Un raro bailando 4 tiempos (ahí cierran todos los pasos), en una tira de `n` cuadros. */
+export function tira(look: Look, a: HTMLCanvasElement, n: number): Promise<void> {
+  a.width = 120 * n;
+  a.height = 150;
+  const g = a.getContext('2d')!;
+  let i = 0;
+  return new Promise((listo) => {
+    const tanda = () => {
+      fotos ??= new Estudio(120, 150);
+      fotos.giro = 0.3;
+      fotos.poner(look);
+      for (let k = 0; k < 3 && i < n; k++, i++) {
+        fotos.dibujar((i / n) * 4);
+        g.drawImage(fotos.canvas, i * 120, 0);
+      }
+      if (i < n) requestAnimationFrame(tanda);
+      else listo();
+    };
+    requestAnimationFrame(tanda);
+  });
+}

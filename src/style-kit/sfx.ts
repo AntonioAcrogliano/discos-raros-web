@@ -313,6 +313,7 @@ export const street = {
 
 type Pack = keyof typeof SONIDOS;
 export type GameSound = keyof (typeof SONIDOS)['juegos'];
+export type Drum = keyof (typeof SONIDOS)['ritmos'];
 type Sound = keyof (typeof SONIDOS)['menu'] | GameSound;
 
 const files: Partial<Record<Pack, Promise<ArrayBuffer>>> = {};
@@ -372,6 +373,20 @@ function play(name: Sound, vol = 1, rate = 0.97 + Math.random() * 0.06) {
   // Todavía no terminó de cargar (el primer toque): suena si llega enseguida; tarde, no.
   const asked = performance.now();
   void loadSounds(p).then((b) => b && performance.now() - asked < 400 && go(b));
+}
+
+/** El reloj del audio (en segundos): el único que no se atrasa, para la caja de ritmos. */
+export const audioNow = () => actx?.currentTime ?? 0;
+
+/** Un golpe de la caja de ritmos, en el momento `when` de audioNow() (0 = ya). */
+export function drum(name: Drum, when: number) {
+  const buf = ready.ritmos;
+  if (!actx || !buf) return;
+  const src = actx.createBufferSource(), g = actx.createGain();
+  src.buffer = buf;
+  g.gain.value = 0.6;
+  src.connect(g).connect(output(actx));
+  src.start(when, ...SONIDOS.ritmos[name]);
 }
 
 /** Un sonido de los juegos. */
@@ -446,6 +461,12 @@ export const sfx = {
   error: (step = 0) => play('error', 1, 2 ** ([0, 3, 5, 7, 10][step % 5] / 12 + Math.floor(step / 5))),
   /** PRESS START, entrar, guardar: scratch y acordes. */
   start: () => play('entrar'),
+  /** Los raros sueltos del escritorio: se los levanta, se los revolea y aterrizan. */
+  grab: () => play('alzar', 1, 0.8 + Math.random() * 0.6),
+  fling: () => play('volar', 1, 0.75 + Math.random() * 0.7),
+  land: (vol = 1) => play('aterriza', vol),
+  /** El Paint. */
+  spray: () => play('spray'),
   /** La compu del escritorio se apaga (el disco se frena) y se prende. */
   off: () => play('apagar', 1, 1),
   on: () => play('prender', 1, 1),
