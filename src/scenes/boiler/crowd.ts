@@ -1,7 +1,8 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { LOOK, type Look, type Raro } from '../../../shared/look';
-import { DETAIL, type DetailCell, detailUv, make3DGlassesTexture, makeDetailTexture, makeFaceTexture, makeHeartGlassesTexture, makePSXMaterial, makePrintTexture } from '../../style-kit';
+import { type Look, type Raro } from '../../../shared/look';
+import { makePSXMaterial } from '../../style-kit';
+import { ACC_TOP, AFRO, C, HAND_Y, HIP_Y, NECK_Y, PARADO, PLATFORM, PROPS, PUAS, R, RODETES, SHIN, SHOE, SHOULDER_Y, THIGH, UPPER, W, Y, bx, merge } from './piezas';
+import { DOBLE, PLATAFORMAS, type Prenda, claveDe, geoDe, matDe, seSuelta, vestir } from './ropa';
 import { ARM, BANO, BARRA, CLUB, ESCALERA, LOUNGE, PALCO, PASILLO, SOTANO, floorAt, inBack } from './club';
 import { ACTION_SECONDS, AGUA, EN_LA_FILA, PUCHO as FUMAR, SALTO, SALUDO, action, dance, hype, makePose, sipReach, sipTip, stride } from './dances';
 
@@ -17,13 +18,6 @@ import { ACTION_SECONDS, AGUA, EN_LA_FILA, PUCHO as FUMAR, SALTO, SALUDO, action
  */
 
 export const MAX_DANCERS = 260;
-
-// Medidas del cuerpo base (metros).
-const THIGH = 0.42, SHIN = 0.34, SHOE = 0.07, HIP_Y = THIGH + SHIN + SHOE;
-const TORSO = 0.54, SHOULDER_Y = HIP_Y + TORSO - 0.06, NECK_Y = HIP_Y + TORSO;
-const UPPER = 0.3, FORE = 0.26;
-/** Cuánto levanta la suela de las plataformas. */
-const PLATFORM = 0.1;
 
 /** Medidas por cada opción de LOOK.cuerpo. */
 interface Build {
@@ -47,433 +41,13 @@ const BUILDS: Build[] = [
   { h: 1.34, w: 1.1, d: 1.12, limb: 1.08, head: 0.9 },
 ];
 
-// Índices de las opciones que cambian cómo se arma el cuerpo (ver shared/look.ts).
-const MUSCULOSA = 1, BUZO = 2, TOP = 3, EN_CUERO = 4, ARNES = 5, CHALECO = 6, VESTIDO = 7;
-const SHORT = 1, POLLERA = 2, ANCHO = 3, TUTU = 4;
-const PLATAFORMAS = 1, BOTAS = 2, DESCALZO = 3;
-const CAJA = 6, OREJAS_ELFA = 15, GUANTES = 5;
-
-// --- Piezas -------------------------------------------------------------------------------
-// El cuerpo (cabeza, torso, brazos y piernas) son piezas de 8 lados que se afinan; la ropa y
-// los accesorios se arman con cajas alrededor. Cada pieza apunta a un casillero de la paleta de detalle
-// (DETAIL): un tono del color de la pieza (T0 el más claro… T3) o un color fijo (W blanco,
-// K negro, G gris, Y amarillo, R rojo, C celeste, P rosa, B azul). Así un peinado tiene mechones
-// más oscuros y una zapatilla tiene suela blanca sin sumar mallas ni draw calls.
-const { T0, T1, T2, T3, W, K, G, Y, R, C, P, B } = DETAIL;
-
-/** Pinta toda la geometría con un casillero de la paleta. */
-function tint<T extends THREE.BufferGeometry>(g: T, cell: DetailCell): T {
-  const [u, v] = detailUv(cell);
-  const uv = g.attributes.uv;
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, u, v);
-  return g;
+/** Una prenda (con su estampa) dibujada para todos los que la llevan puesta. */
+interface Pieza {
+  malla: THREE.InstancedMesh;
+  n: number;
 }
-const at = (g: THREE.BufferGeometry, x: number, y: number, z: number) => g.translate(x, y, z);
-const merge = (...g: THREE.BufferGeometry[]) => mergeGeometries(g.map((x) => (x.index ? x.toNonIndexed() : x)))!;
-const bx = (w: number, h: number, d: number, x: number, y: number, z: number, cell: DetailCell = T0) => tint(at(new THREE.BoxGeometry(w, h, d), x, y, z), cell);
-/** La misma caja de los dos lados (x y -x). */
-const pair = (w: number, h: number, d: number, x: number, y: number, z: number, cell: DetailCell = T0) => [bx(w, h, d, x, y, z, cell), bx(w, h, d, -x, y, z, cell)];
-/** Caras planas (cada triángulo con su propia normal): se ven las facetas, como en la Play. */
-const faceted = (g: THREE.BufferGeometry) => {
-  const out = g.index ? g.toNonIndexed() : g;
-  out.computeVertexNormals();
-  return out;
-};
-/** Brazo o pierna: un prisma de 8 lados que cuelga del origen y se afina hacia abajo (`taper` = cuánto queda del grosor). */
-const hang = (w: number, h: number, d: number, taper = 1) => {
-  const r = 0.5 / Math.cos(Math.PI / 8);
-  return tint(faceted(new THREE.CylinderGeometry(r, r * taper, h, 8, 1).rotateY(Math.PI / 8).scale(w, 1, d).translate(0, -h / 2, 0)), T0);
-};
-
-/** Un corte del cuerpo a cierta altura: medio ancho, hasta dónde llega adelante y atrás, y el chanfle de las esquinas. */
-type Ring = [y: number, halfW: number, front: number, back: number, chamfer: number];
-/**
- * Cuerpo "torneado": une cortes de 8 lados, uno arriba del otro, y lo tapa arriba y abajo.
- * En las caras que miran adelante la textura va proyectada de frente sobre el rectángulo
- * `face` (x, y, ancho, alto); las demás toman un píxel liso, como en faceBox.
- */
-function loft(rings: Ring[], face: [number, number, number, number]) {
-  const cut = ([y, hw, zf, zb, c]: Ring) =>
-    [[-hw + c, zf], [hw - c, zf], [hw, zf - c], [hw, zb + c], [hw - c, zb], [-hw + c, zb], [-hw, zb + c], [-hw, zf - c]].map(([x, z]) => new THREE.Vector3(x, y, z));
-  const cuts = rings.map(cut);
-  const tris: THREE.Vector3[][] = [];
-  for (let i = 0; i + 1 < cuts.length; i++) {
-    const a = cuts[i], b = cuts[i + 1];
-    for (let k = 0; k < 8; k++) {
-      const n = (k + 1) % 8;
-      tris.push([a[k], a[n], b[n]], [a[k], b[n], b[k]]);
-    }
-  }
-  for (const cap of [cuts[0], cuts[cuts.length - 1]]) for (let k = 1; k < 7; k++) tris.push([cap[0], cap[k], cap[k + 1]]);
-  const mid = new THREE.Vector3(0, (rings[0][0] + rings[rings.length - 1][0]) / 2, 0);
-  const pos: number[] = [], uv: number[] = [];
-  const e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), n = new THREE.Vector3(), c = new THREE.Vector3();
-  for (const t of tris) {
-    n.crossVectors(e1.subVectors(t[1], t[0]), e2.subVectors(t[2], t[0])).normalize();
-    // Que todas las caras miren para afuera.
-    c.copy(t[0]).add(t[1]).add(t[2]).divideScalar(3).sub(mid);
-    if (n.dot(c) < 0) {
-      [t[1], t[2]] = [t[2], t[1]];
-      n.negate();
-    }
-    for (const p of t) {
-      pos.push(p.x, p.y, p.z);
-      if (n.z > 0.6) uv.push((p.x - face[0]) / face[2], (p.y - face[1]) / face[3]);
-      else uv.push(0.03, 0.97);
-    }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  g.computeVertexNormals();
-  return g;
-}
-/** Tronco de pirámide de base cuadrada (radios de arriba y de abajo); con `top` = 0 es una punta. */
-const taper = (top: number, bottom: number, h: number, x: number, y: number, z: number, cell: DetailCell = T0) =>
-  tint(at(new THREE.CylinderGeometry(top, bottom, h, 4, 1).rotateY(Math.PI / 4), x, y, z), cell);
-const cone = (r: number, h: number, x: number, y: number, z: number, cell: DetailCell = T0) => taper(0, r, h, x, y, z, cell);
-/** Una pieza girada (primero se gira sobre su centro y después se ubica). */
-const turned = (g: THREE.BufferGeometry, rx: number, ry: number, rz: number, x: number, y: number, z: number, cell: DetailCell = T0) =>
-  tint(at(g.rotateX(rx).rotateY(ry).rotateZ(rz), x, y, z), cell);
-
-/** Caja con la textura solo en la cara de adelante (+z); las otras caras muestrean un píxel liso. */
-function faceBox(w: number, h: number, d: number) {
-  const g = new THREE.BoxGeometry(w, h, d);
-  const uv = g.attributes.uv;
-  for (let i = 0; i < uv.count; i++) if (Math.floor(i / 4) !== 4) uv.setXY(i, 0.03, 0.97);
-  return g;
-}
-/** Caja que toma un solo píxel de la textura de la cara (u, v). */
-function texel(w: number, h: number, d: number, x: number, y: number, z: number, u: number, v: number) {
-  const g = at(new THREE.BoxGeometry(w, h, d), x, y, z);
-  const uv = g.attributes.uv;
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, u, v);
-  return g;
-}
-
-// --- Cabeza -------------------------------------------------------------------------------
-// Todo es relativo a la base del cuello. La cabeza va de y=0.02 a y=0.30 y entra justo en una
-// caja con x y z entre -0.13 y 0.13 (por eso el pelo y los gorros, que son cajas, le calzan):
-// esquinas chanfleadas, la pera más angosta y la coronilla redondeada. La cara mira a +z.
-// Todo pelo sobresale 1 cm de la cabeza (nunca queda al ras: parpadea) y deja la cara libre.
-
-/** Cabeza con cuello, orejas y nariz en relieve (la nariz toma su color del dibujo de la cara). */
-const headGeo = () =>
-  merge(
-    loft(
-      [
-        [0.02, 0.085, 0.112, -0.09, 0.03],
-        [0.085, 0.125, 0.13, -0.122, 0.04],
-        [0.24, 0.13, 0.13, -0.13, 0.04],
-        [0.3, 0.1, 0.105, -0.1, 0.035],
-      ],
-      [-0.13, 0.02, 0.26, 0.28],
-    ),
-    texel(0.11, 0.07, 0.11, 0, 0, 0, 0.03, 0.97),
-    texel(0.03, 0.075, 0.055, 0.142, 0.155, -0.005, 0.03, 0.97),
-    texel(0.03, 0.075, 0.055, -0.142, 0.155, -0.005, 0.03, 0.97),
-    texel(0.045, 0.055, 0.03, 0, 0.132, 0.142, 0.5, 0.41),
-  );
-
-/** Casco de pelo: tapa de arriba, nuca y patillas. `back` es hasta dónde baja atrás. */
-const helmet = (back = 0.1, sides = 0.15) => [
-  bx(0.28, 0.07, 0.28, 0, 0.305, 0),
-  bx(0.28, 0.3 - back, 0.03, 0, (0.3 + back) / 2, -0.133),
-  bx(0.03, 0.29 - sides, 0.2, 0.132, (0.29 + sides) / 2, -0.03),
-  bx(0.03, 0.29 - sides, 0.2, -0.132, (0.29 + sides) / 2, -0.03),
-  // La nuca, un tono más oscura.
-  bx(0.24, 0.05, 0.035, 0, back + 0.035, -0.134, T1),
-];
-/** Rulos sin la parte de arriba (lo que asoma por debajo de un gorro). */
-const curlsSides = () => [
-  ...pair(0.09, 0.12, 0.16, 0.17, 0.24, -0.01, T1),
-  ...pair(0.08, 0.12, 0.15, 0.165, 0.13, -0.06),
-  bx(0.3, 0.14, 0.09, 0, 0.23, -0.17, T1),
-  bx(0.26, 0.12, 0.08, 0, 0.11, -0.165),
-];
-const DREADS: [number, number, DetailCell][] = [[-0.11, 0.3, Y], [-0.055, 0.38, R], [0, 0.33, C], [0.055, 0.4, Y], [0.11, 0.28, R]];
-const SPIKES: [number, number, number][] = [[0, 0.02, 0.2], [-0.09, 0.08, 0.15], [0.09, 0.08, 0.15], [-0.09, -0.07, 0.16], [0.09, -0.07, 0.16], [0, -0.1, 0.18], [0, 0.115, 0.12]];
-/** Una malla por opción de LOOK.pelo, más las internas del final. */
-const HAIR_GEOS: (THREE.BufferGeometry | null)[] = [
-  // CORTO: con dos mechones sobre la frente.
-  merge(...helmet(), bx(0.1, 0.035, 0.03, -0.07, 0.275, 0.137, T1), bx(0.08, 0.03, 0.03, 0.06, 0.28, 0.137, T1)),
-  // LARGO: la nuca y los costados bajan hasta los hombros, con dos mechones adelante.
-  merge(...helmet(0, 0.05), ...pair(0.05, 0.2, 0.03, 0.11, -0.05, 0.127, T1), bx(0.26, 0.14, 0.03, 0, -0.05, -0.14, T1)),
-  // CRESTA: los costados rapados y la cresta en escalones.
-  merge(bx(0.268, 0.02, 0.268, 0, 0.305, 0, T3), bx(0.06, 0.1, 0.1, 0, 0.35, 0.1), bx(0.06, 0.18, 0.12, 0, 0.39, 0, T1), bx(0.06, 0.12, 0.1, 0, 0.36, -0.1), bx(0.06, 0.1, 0.05, 0, 0.25, -0.15, T1)),
-  // RULOS: bochas de distinto tamaño (dejan la frente y los ojos a la vista).
-  merge(bx(0.2, 0.14, 0.2, -0.08, 0.36, 0.03), bx(0.2, 0.16, 0.2, 0.09, 0.37, -0.02, T1), bx(0.24, 0.14, 0.18, 0, 0.35, -0.12), bx(0.14, 0.08, 0.06, 0.03, 0.33, 0.13, T1), ...curlsSides()),
-  // PELADO
-  null,
-  // FLEQUILLO: en tres mechones, de costado.
-  merge(...helmet(), bx(0.1, 0.09, 0.03, -0.09, 0.245, 0.145), bx(0.1, 0.07, 0.03, 0, 0.255, 0.147, T1), bx(0.09, 0.05, 0.03, 0.09, 0.265, 0.145)),
-  // COLITA: gomita roja y cola que se afina.
-  merge(...helmet(), bx(0.075, 0.05, 0.06, 0, 0.27, -0.175, R), bx(0.09, 0.12, 0.08, 0, 0.22, -0.215), bx(0.075, 0.12, 0.07, 0, 0.11, -0.225, T1), bx(0.05, 0.08, 0.05, 0, 0.02, -0.22)),
-  // RODETES: dos bollitos arriba.
-  merge(...helmet(), ...pair(0.07, 0.03, 0.07, 0.095, 0.345, -0.03, T2), ...pair(0.12, 0.1, 0.12, 0.095, 0.4, -0.03), ...pair(0.08, 0.03, 0.08, 0.095, 0.46, -0.03, T1)),
-  // DOS COLITAS: una a cada lado, con gomita.
-  merge(...helmet(), ...pair(0.05, 0.05, 0.06, 0.16, 0.25, -0.04, R), ...pair(0.08, 0.12, 0.08, 0.2, 0.2, -0.04), ...pair(0.07, 0.12, 0.07, 0.205, 0.09, -0.04, T1), ...pair(0.045, 0.07, 0.045, 0.205, 0, -0.04)),
-  // AFRO: en escalones, para que quede redondo.
-  merge(bx(0.34, 0.1, 0.34, 0, 0.51, -0.03, T1), bx(0.46, 0.2, 0.44, 0, 0.37, -0.03), bx(0.54, 0.1, 0.36, 0, 0.36, -0.05, T1), ...pair(0.1, 0.2, 0.3, 0.185, 0.18, -0.06), bx(0.4, 0.26, 0.1, 0, 0.16, -0.2, T1), bx(0.3, 0.1, 0.08, 0, 0.05, -0.19)),
-  // RASTAS: mechones de distinto largo con una cuenta de color en la punta.
-  merge(
-    ...helmet(),
-    ...DREADS.flatMap(([x, len, bead], i) => [bx(0.045, len, 0.045, x, 0.1 - len / 2, -0.155, i % 2 ? T1 : T0), bx(0.055, 0.035, 0.055, x, 0.1 - len, -0.155, bead)]),
-    ...pair(0.045, 0.3, 0.045, 0.158, 0.03, -0.04, T1),
-    ...pair(0.045, 0.22, 0.045, 0.158, 0.07, 0.02),
-  ),
-  // PUAS
-  merge(...helmet(), ...SPIKES.map(([x, z, h], i) => cone(0.055, h, x, 0.33 + h / 2, z, i % 2 ? T1 : T0))),
-  // (interno) costados de RULOS y AFRO con gorro puesto
-  merge(...curlsSides()),
-];
-const CORTO = 0, CRESTA = 2, RULOS = 3, RODETES = 7, AFRO = 9, PUAS = 11, COSTADOS = 12;
-/** Accesorios que tapan la parte de arriba de la cabeza. */
-const HATS = new Set([1, 2, 7, 13, 14]);
-
-/** Qué malla de pelo le toca (o -1 si no se ve): el gorro y la caja tapan lo de arriba. */
-function hairIndex(l: Look): number {
-  if (l.accesorio === CAJA) return -1;
-  if (!HATS.has(l.accesorio)) return l.pelo;
-  if (l.pelo === CRESTA) return -1;
-  if (l.pelo === RULOS || l.pelo === AFRO) return COSTADOS;
-  if (l.pelo === RODETES || l.pelo === PUAS) return CORTO;
-  return l.pelo;
-}
-
-/** Oreja en punta, hacia afuera y hacia arriba. */
-const elfEar = (side: 1 | -1) => turned(new THREE.ConeGeometry(0.04, 0.22, 4), 0, 0, -side * 1.05, side * 0.2, 0.21, -0.02);
-const horn = (side: 1 | -1) => [taper(0.03, 0.05, 0.09, side * 0.09, 0.34, 0), turned(new THREE.ConeGeometry(0.032, 0.13, 4), 0, 0, -side * 0.55, side * 0.118, 0.43, 0, T1)];
-/** Una malla por opción de LOOK.accesorio. */
-const ACC_GEOS: (THREE.BufferGeometry | null)[] = [
-  null,
-  // GORRA: de camionero, con el frente blanco.
-  merge(bx(0.3, 0.08, 0.3, 0, 0.31, 0), bx(0.26, 0.05, 0.27, 0, 0.375, -0.005), bx(0.2, 0.09, 0.02, 0, 0.335, 0.152, W), bx(0.26, 0.025, 0.17, 0, 0.285, 0.225, T1), bx(0.04, 0.02, 0.04, 0, 0.41, 0, T2)),
-  // PILUSO: copa en dos escalones, cinta y ala caída.
-  merge(bx(0.29, 0.07, 0.29, 0, 0.325, 0), bx(0.25, 0.05, 0.25, 0, 0.385, 0), bx(0.3, 0.025, 0.3, 0, 0.3, 0, T2), taper(0.21, 0.33, 0.06, 0, 0.26, 0, T1)),
-  // LENTES (viejos: ahora van en ANTEOJOS)
-  bx(0.28, 0.06, 0.04, 0, 0.2, 0.125),
-  // CUERNOS: con la punta torcida hacia afuera.
-  merge(...horn(1), ...horn(-1)),
-  // AUREOLA
-  tint(at(new THREE.TorusGeometry(0.12, 0.022, 4, 8).rotateX(Math.PI / 2), 0, 0.5, 0), T0),
-  // CAJA EN LA CABEZA
-  at(faceBox(0.38, 0.36, 0.38), 0, 0.17, 0),
-  // GORRO DE LANA: doblez, raya y pompón blanco.
-  merge(bx(0.315, 0.06, 0.315, 0, 0.275, 0, T1), bx(0.3, 0.05, 0.3, 0, 0.33, 0), bx(0.3, 0.04, 0.3, 0, 0.375, 0, T2), bx(0.26, 0.05, 0.26, 0, 0.42, 0), bx(0.1, 0.09, 0.1, 0, 0.49, 0, W)),
-  // ANTENITAS: vincha negra, resortes y bolitas.
-  merge(bx(0.275, 0.025, 0.05, 0, 0.35, 0, K), ...pair(0.02, 0.07, 0.02, 0.07, 0.39, 0, G), ...pair(0.02, 0.07, 0.02, 0.085, 0.45, 0, G), ...pair(0.075, 0.075, 0.075, 0.085, 0.52, 0)),
-  // OREJITAS: de gato, rosas por dentro.
-  merge(cone(0.065, 0.13, 0.085, 0.4, 0), cone(0.065, 0.13, -0.085, 0.4, 0), ...pair(0.04, 0.05, 0.02, 0.085, 0.385, 0.04, P)),
-  // AURICULARES
-  merge(bx(0.33, 0.03, 0.05, 0, 0.36, 0, K), ...pair(0.03, 0.2, 0.05, 0.165, 0.27, 0, K), ...pair(0.05, 0.14, 0.14, 0.175, 0.17, 0), ...pair(0.02, 0.1, 0.1, 0.205, 0.17, 0, T2)),
-  // CORONA: con puntas y piedras.
-  merge(
-    bx(0.25, 0.05, 0.25, 0, 0.33, 0),
-    ...[1, -1].flatMap((sx) => [1, -1].map((sz) => cone(0.035, 0.09, sx * 0.1, 0.4, sz * 0.1))),
-    cone(0.04, 0.12, 0, 0.415, 0.105),
-    bx(0.04, 0.04, 0.02, 0, 0.33, 0.13, R),
-    ...pair(0.02, 0.04, 0.04, 0.13, 0.33, 0, C),
-  ),
-  // VINCHA: con una raya blanca.
-  merge(bx(0.3, 0.05, 0.3, 0, 0.245, 0), bx(0.305, 0.016, 0.305, 0, 0.245, 0, W)),
-  // CONO: de tránsito, con la banda blanca.
-  merge(bx(0.38, 0.03, 0.38, 0, 0.3, 0, T1), taper(0.115, 0.16, 0.12, 0, 0.375, 0), taper(0.075, 0.115, 0.1, 0, 0.485, 0, W), taper(0.02, 0.075, 0.14, 0, 0.605, 0)),
-  // CASCO: de obra.
-  merge(bx(0.3, 0.08, 0.3, 0, 0.325, 0), bx(0.26, 0.05, 0.26, 0, 0.39, 0), bx(0.06, 0.03, 0.3, 0, 0.425, 0, T1), bx(0.34, 0.025, 0.4, 0, 0.285, 0.03, T1), bx(0.08, 0.05, 0.02, 0, 0.34, 0.152, W)),
-  // OREJAS DE ELFA (del color de la piel)
-  merge(elfEar(1), elfEar(-1)),
-];
-/** Accesorios con color propio; el resto toma el COLOR DE LOS ACCESORIOS del personaje. */
-const ACC_COLOR: Record<number, string> = { 3: '#0f1217', 5: '#ffe600', 6: '#b08a5a', 11: '#ffe600', 13: '#ff7a3c', 14: '#ffe600' };
-/** Cuánto sobresale de la cabeza (para colgar el nombre arriba). */
-const ACC_TOP: Record<number, number> = { 5: 0.26, 8: 0.3, 13: 0.42, 15: 0.04 };
-
-const EYE_Y = 0.18, MOUTH_Y = 0.08;
-/** Una malla por opción de LOOK.anteojos. */
-const GLASSES_GEOS: (THREE.BufferGeometry | null)[] = [
-  null,
-  // OSCUROS: dos vidrios, puente, patillas y un brillito.
-  merge(...pair(0.11, 0.07, 0.03, 0.068, EYE_Y, 0.137), bx(0.04, 0.02, 0.03, 0, EYE_Y + 0.015, 0.137), ...pair(0.015, 0.02, 0.15, 0.138, EYE_Y + 0.015, 0.06), ...pair(0.03, 0.015, 0.01, 0.085, EYE_Y + 0.015, 0.15, W)),
-  // RAVE: envolventes, con marco negro.
-  merge(bx(0.29, 0.055, 0.035, 0, EYE_Y, 0.137), bx(0.29, 0.015, 0.04, 0, EYE_Y + 0.035, 0.137, K), ...pair(0.02, 0.035, 0.16, 0.142, EYE_Y + 0.01, 0.055, K), bx(0.06, 0.012, 0.01, -0.07, EYE_Y + 0.012, 0.156, W)),
-  // 3D
-  at(faceBox(0.29, 0.08, 0.03), 0, EYE_Y, 0.14),
-  // CORAZONES (recortados de una textura)
-  at(faceBox(0.32, 0.12, 0.012), 0, EYE_Y, 0.162),
-  // ANTIPARRAS: marco de color, vidrio celeste y correa negra.
-  merge(...pair(0.115, 0.1, 0.06, 0.068, EYE_Y, 0.145), ...pair(0.08, 0.065, 0.02, 0.068, EYE_Y, 0.18, C), bx(0.28, 0.04, 0.28, 0, EYE_Y, 0, K)),
-];
-const GLASSES_COLOR: Record<number, string> = { 1: '#0f1217', 3: '#ffffff' };
-
-/** Una malla por opción de LOOK.boca. */
-const MOUTH_GEOS: (THREE.BufferGeometry | null)[] = [
-  null,
-  // CHUPETE: con la manija blanca.
-  merge(bx(0.12, 0.07, 0.02, 0, MOUTH_Y, 0.142), bx(0.05, 0.05, 0.03, 0, MOUTH_Y, 0.165, W), ...pair(0.012, 0.05, 0.012, 0.03, MOUTH_Y, 0.19, W), bx(0.07, 0.012, 0.012, 0, MOUTH_Y - 0.025, 0.19, W)),
-  // SILBATO
-  merge(bx(0.05, 0.04, 0.07, 0, MOUTH_Y, 0.165), bx(0.065, 0.065, 0.05, 0, MOUTH_Y + 0.005, 0.215), bx(0.025, 0.02, 0.025, 0, MOUTH_Y + 0.04, 0.215, K)),
-  // BARBIJO: con pliegues y elásticos.
-  merge(bx(0.275, 0.12, 0.04, 0, MOUTH_Y + 0.01, 0.145), bx(0.28, 0.012, 0.045, 0, MOUTH_Y + 0.035, 0.145, T1), bx(0.28, 0.012, 0.045, 0, MOUTH_Y - 0.01, 0.145, T1), ...pair(0.012, 0.02, 0.16, 0.14, MOUTH_Y + 0.04, 0.05, W)),
-  // CHUPETIN: palito blanco y caramelo con el centro blanco.
-  merge(bx(0.016, 0.016, 0.1, 0.03, MOUTH_Y, 0.17, W), bx(0.09, 0.09, 0.03, 0.03, MOUTH_Y, 0.235), bx(0.05, 0.05, 0.036, 0.03, MOUTH_Y, 0.235, W)),
-];
-
-// --- Torso --------------------------------------------------------------------------------
-// Relativo al piso, con el personaje parado. El torso arranca en la cadera y entra en una caja
-// de 0.40 × 0.54 × 0.22 (la ropa, que son cajas, se arma alrededor de esa medida): cintura un
-// poco más angosta, esquinas chanfleadas y hombros caídos. El frente es plano: ahí va la estampa.
-// Estas mallas usan su misma matriz (se ensanchan con el cuerpo).
-
-const STRAP = 0.62;
-const strap = (z: number) => turned(new THREE.BoxGeometry(0.035, 0.66, 0.02), 0, 0, STRAP, 0, HIP_Y + 0.29, z, T2);
-/** Ala de hada: dos lóbulos y una punta. */
-const fairyWing = (side: 1 | -1) =>
-  [
-    tint(new THREE.BoxGeometry(0.34, 0.32, 0.015).translate(side * 0.19, 0.14, 0), T0),
-    tint(new THREE.BoxGeometry(0.14, 0.2, 0.015).translate(side * 0.42, 0.22, 0), T1),
-    tint(new THREE.BoxGeometry(0.24, 0.24, 0.015).translate(side * 0.14, -0.15, 0), T1),
-    tint(new THREE.BoxGeometry(0.1, 0.12, 0.015).translate(side * 0.3, -0.23, 0), T0),
-  ].map((g) => at(g.rotateY(side * 0.5), side * 0.03, HIP_Y + 0.36, -0.125));
-/** Ala de ángel: un hueso arriba y plumas de distinto largo colgando, en dos capas. */
-const FEATHERS = [0.3, 0.44, 0.54, 0.46, 0.34, 0.2];
-const angelWing = (side: 1 | -1) =>
-  [
-    tint(new THREE.BoxGeometry(0.62, 0.1, 0.04).translate(side * 0.31, 0.3, 0), T0),
-    ...FEATHERS.map((len, k) => tint(new THREE.BoxGeometry(0.1, len, 0.025).translate(side * (0.06 + k * 0.1), 0.26 - len / 2, 0), k % 2 ? T1 : T0)),
-    ...FEATHERS.slice(0, 5).map((len, k) => tint(new THREE.BoxGeometry(0.1, len * 0.5, 0.03).translate(side * (0.11 + k * 0.1), 0.26 - len * 0.25, 0.012), T2)),
-  ].map((g) => at(g.rotateZ(side * 0.3).rotateY(side * 0.45), side * 0.04, HIP_Y + 0.3, -0.13));
-/** Una malla por opción de LOOK.encima. */
-const OVER_GEOS: (THREE.BufferGeometry | null)[] = [
-  null,
-  // CADENA: con medallón.
-  merge(...pair(0.03, 0.16, 0.02, 0.09, HIP_Y + 0.46, 0.118), bx(0.21, 0.03, 0.02, 0, HIP_Y + 0.37, 0.118, T1), bx(0.09, 0.09, 0.03, 0, HIP_Y + 0.3, 0.125), bx(0.04, 0.04, 0.035, 0, HIP_Y + 0.3, 0.127, R)),
-  // RIÑONERA cruzada: correa oscura, cierre y hebilla.
-  merge(
-    strap(0.12),
-    strap(-0.12),
-    turned(new THREE.BoxGeometry(0.22, 0.11, 0.07), 0, 0, STRAP - Math.PI / 2, 0, HIP_Y + 0.29, 0.155),
-    turned(new THREE.BoxGeometry(0.19, 0.014, 0.075), 0, 0, STRAP - Math.PI / 2, 0, HIP_Y + 0.29, 0.156, K),
-    turned(new THREE.BoxGeometry(0.04, 0.05, 0.03), 0, 0, STRAP, -0.13, HIP_Y + 0.47, 0.125, G),
-  ),
-  // MOCHILA: con bolsillo, cierre y correas oscuras.
-  merge(
-    bx(0.3, 0.36, 0.13, 0, HIP_Y + 0.31, -0.18),
-    bx(0.22, 0.14, 0.04, 0, HIP_Y + 0.22, -0.26, T1),
-    bx(0.305, 0.02, 0.135, 0, HIP_Y + 0.42, -0.18, K),
-    ...pair(0.05, 0.36, 0.02, 0.13, HIP_Y + 0.37, 0.118, T2),
-    ...pair(0.05, 0.02, 0.24, 0.13, NECK_Y + 0.008, 0, T2),
-  ),
-  // ALAS (de hada)
-  merge(...fairyWing(1), ...fairyWing(-1)),
-  // CAPA: con cuello levantado, ruedo más oscuro y broche.
-  merge(bx(0.44, 0.8, 0.02, 0, HIP_Y + 0.14, -0.135), bx(0.46, 0.06, 0.025, 0, HIP_Y - 0.23, -0.137, T1), bx(0.44, 0.04, 0.26, 0, NECK_Y - 0.02, 0), bx(0.3, 0.1, 0.03, 0, NECK_Y + 0.04, -0.13, T1), bx(0.05, 0.05, 0.02, 0, NECK_Y - 0.03, 0.135, Y)),
-  // ALAS DE ANGEL (del color de LOOK.alas)
-  merge(...angelWing(1), ...angelWing(-1)),
-];
-const OVER_COLOR: Record<number, string> = { 1: '#ffe600' };
-const ALAS_ANGEL = 6;
-
-/** Lo que va arriba del torso según LOOK.arriba (el resto de las prendas son solo colores). */
-const TOP_GEOS: (THREE.BufferGeometry | null)[] = LOOK.arriba.map((_, i) =>
-  i === TOP
-    ? // La panza al aire: sigue la forma de la cintura (apenas más grande que el torso, para
-      // taparlo). Una caja recta alrededor de la cintura angosta quedaba de panza.
-      tint(at(loft([[0.015, 0.2, 0.116, -0.11, 0.042], [0.215, 0.189, 0.116, -0.106, 0.042]], [0, 0, 1, 1]), 0, HIP_Y, 0), T0)
-    : i === ARNES
-      ? merge(bx(0.42, 0.045, 0.24, 0, HIP_Y + 0.35, 0), ...pair(0.045, 0.2, 0.24, 0.1, HIP_Y + 0.445, 0), bx(0.09, 0.09, 0.02, 0, HIP_Y + 0.35, 0.127, G), bx(0.045, 0.045, 0.022, 0, HIP_Y + 0.35, 0.128, K))
-      : i === CHALECO
-        ? // Con las bandas reflectivas grises.
-          merge(
-            ...pair(0.15, 0.46, 0.02, 0.13, HIP_Y + 0.3, 0.12),
-            bx(0.42, 0.46, 0.02, 0, HIP_Y + 0.3, -0.12),
-            ...pair(0.15, 0.02, 0.26, 0.13, NECK_Y, 0),
-            ...pair(0.02, 0.3, 0.24, 0.21, HIP_Y + 0.22, 0),
-            ...pair(0.152, 0.04, 0.022, 0.13, HIP_Y + 0.2, 0.121, G),
-            bx(0.425, 0.04, 0.022, 0, HIP_Y + 0.2, -0.121, G),
-            ...pair(0.04, 0.3, 0.022, 0.13, HIP_Y + 0.37, 0.121, G),
-          )
-        : i === VESTIDO
-          ? // La pollera del vestido, en dos tramos que se abren (va del color de la prenda).
-            merge(bx(0.44, 0.2, 0.27, 0, HIP_Y - 0.05, 0), bx(0.5, 0.2, 0.33, 0, HIP_Y - 0.23, 0, T1), bx(0.53, 0.04, 0.36, 0, HIP_Y - 0.35, 0, T2))
-          : null,
-);
-
-/** Polleras según LOOK.abajo. */
-const SKIRT_GEOS: (THREE.BufferGeometry | null)[] = LOOK.abajo.map((_, i) =>
-  i === POLLERA
-    ? merge(bx(0.44, 0.06, 0.27, 0, HIP_Y + 0.02, 0, T2), bx(0.46, 0.1, 0.3, 0, HIP_Y - 0.05, 0), bx(0.5, 0.12, 0.34, 0, HIP_Y - 0.15, 0, T1))
-    : i === TUTU
-      ? merge(bx(0.44, 0.05, 0.28, 0, HIP_Y + 0.02, 0, T2), bx(0.6, 0.04, 0.44, 0, HIP_Y - 0.02, 0), bx(0.72, 0.04, 0.56, 0, HIP_Y - 0.06, 0, T1), bx(0.6, 0.04, 0.44, 0, HIP_Y - 0.1, 0))
-      : null,
-);
-
-// --- Manos y pies -------------------------------------------------------------------------
-// Relativo al codo o a la rodilla: la parte de abajo cuelga hacia -y, con la mano o el pie en la punta.
-const HAND_Y = -FORE - 0.045;
-/** Una malla por opción de LOOK.mano. */
-const HAND_GEOS: (THREE.BufferGeometry | null)[] = [
-  null,
-  // PALITOS DE LUZ
-  bx(0.03, 0.03, 0.36, 0, HAND_Y, 0.1),
-  // ABANICO: cinco varillas abiertas.
-  merge(...[-2, -1, 0, 1, 2].map((k) => tint(at(new THREE.BoxGeometry(0.075, 0.3, 0.015).translate(0, -0.15, 0).rotateZ(k * 0.3), 0, HAND_Y - 0.02, k * 0.004), k % 2 ? T1 : T0))),
-  // AGUA: botellita con etiqueta y tapa azul.
-  merge(bx(0.075, 0.2, 0.075, 0, HAND_Y + 0.02, 0.085), bx(0.08, 0.06, 0.08, 0, HAND_Y + 0.02, 0.085, W), bx(0.04, 0.04, 0.04, 0, HAND_Y + 0.14, 0.085, B)),
-  // PULSERAS: de colores, una arriba de la otra.
-  merge(bx(0.11, 0.025, 0.11, 0, -FORE + 0.02, 0), bx(0.11, 0.025, 0.11, 0, -FORE + 0.05, 0, Y), bx(0.11, 0.025, 0.11, 0, -FORE + 0.08, 0, C), bx(0.11, 0.025, 0.11, 0, -FORE + 0.11, 0, P)),
-  // GUANTES (es solo el color de la mano)
-  null,
-];
-/**
- * El celu de la gente de la fila: no es una opción del creador (va después de todas las de
- * LOOK.mano). La pantalla queda del lado de la cara cuando el brazo está doblado hacia arriba.
- */
-export const CELU = HAND_GEOS.length;
-HAND_GEOS.push(merge(bx(0.075, 0.15, 0.016, 0, HAND_Y - 0.035, 0.06, K), bx(0.06, 0.125, 0.006, 0, HAND_Y - 0.035, 0.07, W)));
-/** El pucho del que fuma en la fila: blanco, con la brasa en la punta. */
-export const PUCHO = HAND_GEOS.length;
-/** Cuántos pueden estar fumando o tomando a la vez (los que sobran lo hacen igual, pero sin nada en la mano). */
-const PROPS = 40;
-HAND_GEOS.push(merge(bx(0.016, 0.016, 0.075, 0.03, HAND_Y - 0.02, 0.085, W), bx(0.018, 0.018, 0.018, 0.03, HAND_Y - 0.02, 0.13, R)));
-/** Lo que va en las dos manos; el resto, solo en la derecha. */
-const BOTH_HANDS = new Set([1, 4]);
-const HAND_COLOR: Record<number, string> = { 3: '#9ad8ff' };
-
-/** Mano con el pulgar aparte. */
-const HAND_GEO = () => merge(bx(0.095, 0.095, 0.1, 0, HAND_Y, 0), bx(0.035, 0.05, 0.04, 0, HAND_Y + 0.015, 0.065, T1));
-/** Calzado: zapatilla (suela y puntera blancas), plataforma (suela negra con raya) y pie descalzo. */
-const SHOE_GEOS = [
-  merge(bx(0.14, 0.05, 0.25, 0, -SHIN - 0.025, 0.045), bx(0.15, 0.025, 0.26, 0, -SHIN - SHOE + 0.0125, 0.045, W), bx(0.142, 0.03, 0.06, 0, -SHIN - 0.03, 0.142, W)),
-  merge(bx(0.14, 0.06, 0.25, 0, -SHIN - 0.03, 0.045), bx(0.155, SHOE + PLATFORM - 0.06, 0.27, 0, -SHIN - 0.06 - (SHOE + PLATFORM - 0.06) / 2, 0.045, K), bx(0.158, 0.02, 0.273, 0, -SHIN - 0.1, 0.045, W)),
-  merge(bx(0.13, SHOE, 0.2, 0, -SHIN - SHOE / 2, 0.03), bx(0.13, 0.04, 0.06, 0, -SHIN - SHOE + 0.02, 0.155, T1)),
-];
-
-/** Qué malla de SHOE_GEOS usa cada opción de LOOK.calzado. */
-const SHOE_MESH = [0, 1, 0, 2];
-
-/** Un grupo de mallas instanciadas del que cada bailarín usa una (o ninguna). */
-class Parts {
-  private n: number[];
-  constructor(readonly meshes: (THREE.InstancedMesh | null)[]) {
-    this.n = meshes.map(() => 0);
-  }
-  reset() {
-    this.n.fill(0);
-  }
-  color(i: number, c: THREE.Color) {
-    const m = this.meshes[i];
-    if (m) m.setColorAt(this.n[i]++, c);
-  }
-  matrix(i: number, mat: THREE.Matrix4) {
-    const m = this.meshes[i];
-    if (m) m.setMatrixAt(this.n[i]++, mat);
-  }
-  /** Fija cuántas instancias se dibujan de cada malla (después de pintar). */
-  commit() {
-    this.meshes.forEach((m, i) => m && (m.count = this.n[i]));
-  }
-}
+/** Una prenda de alguien: la malla en la que va, dónde y si se esconde cuando tiene las manos ocupadas. */
+type Puesta = Prenda & { p: Pieza; suelta: boolean };
 
 interface Dancer {
   x: number;
@@ -481,6 +55,8 @@ interface Dancer {
   yaw: number;
   phase: number;
   look: Look;
+  /** Lo que lleva puesto (lo arma `paint` a partir del look). */
+  ropa: Puesta[];
   /** Variación de altura propia (para que dos iguales no queden clavados a la misma altura). */
   vary: number;
   name: string;
@@ -865,89 +441,41 @@ export class Crowd {
   private cigs: THREE.InstancedMesh;
   private bottles: THREE.InstancedMesh;
   private puffs: THREE.InstancedMesh;
-  private thighs: THREE.InstancedMesh;
-  private shins: THREE.InstancedMesh;
-  private upperArms: THREE.InstancedMesh;
-  private foreArms: THREE.InstancedMesh;
-  private hands: THREE.InstancedMesh;
-  private shoes: Parts;
-  private torsos: Parts;
-  private heads: Parts;
-  private hair: Parts;
-  private acc: Parts;
-  private glasses: Parts;
-  private mouth: Parts;
-  private over: Parts;
-  private tops: Parts;
-  private skirts: Parts;
-  private held: Parts;
-  private parts: Parts[];
+  /** Una malla por cada prenda y estampa que alguien lleva puesta. */
+  private piezas = new Map<string, Pieza>();
   private all: THREE.InstancedMesh[] = [];
 
   constructor(readonly capacity = MAX_DANCERS) {
-    // Casi todo usa un solo material con la paleta de detalle (tonos del color + colores fijos).
-    const detail = makeDetailTexture();
-    const plain = makePSXMaterial({ map: detail, detail: true });
-    const mesh = (geo: THREE.BufferGeometry, n: number, mat: THREE.Material = plain) => {
-      const m = new THREE.InstancedMesh(geo, mat, n);
-      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      m.frustumCulled = false;
-      m.count = 0;
-      // Crear ya el atributo de color: el shader se compila con color por instancia.
-      m.setColorAt(0, new THREE.Color(1, 1, 1));
-      this.group.add(m);
-      this.all.push(m);
-      return m;
-    };
-    const parts = (geos: (THREE.BufferGeometry | null)[], mat: (i: number) => THREE.Material = () => plain, n = capacity) =>
-      new Parts(geos.map((g, i) => (g ? mesh(g, n, mat(i)) : null)));
-
-    this.thighs = mesh(hang(0.155, THIGH, 0.175, 0.84), capacity * 2);
-    this.shins = mesh(hang(0.13, SHIN, 0.15, 0.78), capacity * 2);
-    this.upperArms = mesh(hang(0.115, UPPER, 0.115, 0.86), capacity * 2);
-    this.foreArms = mesh(hang(0.1, FORE, 0.1, 0.8), capacity * 2);
-    // La mano y el calzado van pegados al antebrazo y a la canilla: usan su misma matriz.
-    this.hands = mesh(HAND_GEO(), capacity * 2);
-    this.shoes = parts(SHOE_GEOS, undefined, capacity * 2);
-
-    const torsoGeo = () =>
-      at(
-        loft(
-          [
-            [0, 0.195, 0.11, -0.105, 0.04],
-            [0.2, 0.183, 0.11, -0.1, 0.04],
-            [0.4, 0.2, 0.11, -0.11, 0.045],
-            [TORSO - 0.045, 0.2, 0.11, -0.11, 0.045],
-            [TORSO, 0.165, 0.095, -0.095, 0.04],
-          ],
-          [-0.2, 0, 0.4, TORSO],
-        ),
-        0,
-        HIP_Y,
-        0,
-      );
-    this.torsos = parts(LOOK.estampa.map(torsoGeo), (i) => makePSXMaterial(i ? { map: makePrintTexture(i - 1), decal: true } : {}));
-    const faces = LOOK.cara.map((_, i) => makePSXMaterial({ map: makeFaceTexture(i) }));
-    this.heads = parts(LOOK.cara.map(headGeo), (i) => faces[i]);
-    this.hair = parts(HAIR_GEOS);
-    this.acc = parts(ACC_GEOS, (i) => (i === CAJA ? faces[3] : plain));
-    this.glasses = parts(GLASSES_GEOS, (i) => (i === 3 ? makePSXMaterial({ map: make3DGlassesTexture() }) : i === 4 ? makePSXMaterial({ map: makeHeartGlassesTexture() }) : plain));
-    this.mouth = parts(MOUTH_GEOS);
-    this.over = parts(OVER_GEOS);
-    this.tops = parts(TOP_GEOS);
-    this.skirts = parts(SKIRT_GEOS);
-    // Los palitos de luz no llevan sombra: brillan.
-    const glow = makePSXMaterial({ map: detail, detail: true, lit: false });
-    this.held = parts(HAND_GEOS, (i) => (i === 1 || i === CELU || i === PUCHO ? glow : plain), capacity * 2);
-    this.parts = [this.shoes, this.torsos, this.heads, this.hair, this.acc, this.glasses, this.mouth, this.over, this.tops, this.skirts, this.held];
+    const plain = makePSXMaterial({ tela: true }), glow = makePSXMaterial({ tela: true, lit: false });
+    const mesh = (geo: THREE.BufferGeometry, n: number, mat: THREE.Material) => this.malla(geo, n, mat);
     // Lo de las acciones: el pucho y la botella (para cualquiera, tenga lo que tenga en la mano) y el humo.
     // El pucho de fumar no es el que se lleva de adorno: va suelto, a lo largo de +z, con la brasa
     // atrás y el filtro adelante, y en cada frame se lo apunta de la mano a la boca (ver `update`).
     this.cigs = mesh(merge(bx(0.017, 0.017, 0.1, 0, 0, 0.045, W), bx(0.018, 0.018, 0.03, 0, 0, 0.11, Y), bx(0.021, 0.021, 0.022, 0, 0, -0.016, R)), PROPS, glow);
     // La botella también va suelta: el pico en el origen y el cuerpo hacia -z, y en cada frame se la
     // lleva de la mano a la boca y se la empina (ver `update`).
-    this.bottles = mesh(merge(bx(0.06, 0.06, 0.17, 0, 0, -0.12, C), bx(0.064, 0.064, 0.05, 0, 0, -0.13, W), bx(0.03, 0.03, 0.036, 0, 0, -0.018, W)), PROPS);
+    this.bottles = mesh(merge(bx(0.06, 0.06, 0.17, 0, 0, -0.12, C), bx(0.064, 0.064, 0.05, 0, 0, -0.13, W), bx(0.03, 0.03, 0.036, 0, 0, -0.018, W)), PROPS, plain);
     this.puffs = mesh(new THREE.BoxGeometry(1, 1, 1), PROPS * 3, makePSXMaterial({ color: '#d9d2e6', lit: false, opacity: 0.5 }));
+  }
+
+  private malla(geo: THREE.BufferGeometry, n: number, mat: THREE.Material) {
+    const m = new THREE.InstancedMesh(geo, mat, n);
+    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    m.frustumCulled = false;
+    m.count = 0;
+    // Crear ya el atributo de color: el shader se compila con color por instancia.
+    m.setColorAt(0, new THREE.Color(1, 1, 1));
+    this.group.add(m);
+    this.all.push(m);
+    return m;
+  }
+
+  /** La malla de una prenda; se hace la primera vez que alguien se la pone. */
+  private pieza(p: Prenda): Pieza {
+    const k = claveDe(p);
+    let x = this.piezas.get(k);
+    if (!x) this.piezas.set(k, (x = { malla: this.malla(geoDe(p), this.capacity * (DOBLE[p.en] ? 2 : 1), matDe(p)), n: 0 }));
+    return x;
   }
 
   get count() {
@@ -975,6 +503,7 @@ export class Crowd {
         stride: r() * 6,
         phase: r() * 10,
         look: raro.look,
+        ropa: [],
         vary: 0.96 + r() * 0.08,
         name: raro.name,
         phrase: raro.phrase ?? '',
@@ -1521,52 +1050,19 @@ export class Crowd {
 
   /** Colores y cantidades por malla (cuando cambia quién baila o cómo se ve). */
   private paint() {
-    const list = this.shown();
-    const n = list.length;
     const c = new THREE.Color();
-    const both = (m: THREE.InstancedMesh, i: number, hex: string) => {
-      c.set(hex);
-      m.setColorAt(i * 2, c);
-      m.setColorAt(i * 2 + 1, c);
-    };
-    for (const p of this.parts) p.reset();
-    list.forEach((d, i) => {
-      const l = d.look;
-      const skin = LOOK.piel[l.piel], shirt = LOOK.remera[l.remera], pants = LOOK.pantalon[l.pantalon];
-      const neon = LOOK.neon[l.neon];
-      const bare = l.arriba === EN_CUERO || l.arriba === ARNES;
-      const sleeveless = bare || l.arriba === MUSCULOSA || l.arriba === TOP || l.arriba === VESTIDO;
-      const legs = l.abajo === POLLERA || l.abajo === TUTU;
-      const shoe = l.calzado === DESCALZO ? skin : LOOK.zapas[l.zapas];
-      both(this.thighs, i, legs ? skin : pants);
-      // Con short o pollera se ve la pierna; las botas la tapan.
-      both(this.shins, i, l.calzado === BOTAS ? shoe : legs || l.abajo === SHORT ? skin : pants);
-      c.set(shoe);
-      const shoeMesh = SHOE_MESH[l.calzado] ?? 0;
-      this.shoes.color(shoeMesh, c);
-      this.shoes.color(shoeMesh, c);
-      both(this.upperArms, i, sleeveless ? skin : shirt);
-      both(this.foreArms, i, l.arriba === BUZO ? shirt : skin);
-      both(this.hands, i, l.mano === GUANTES ? '#f9f2e8' : skin);
-      // En cuero, la estampa queda de tatuaje.
-      this.torsos.color(l.estampa, c.set(bare ? skin : shirt));
-      this.tops.color(l.arriba, c.set(l.arriba === TOP ? skin : l.arriba === VESTIDO ? shirt : neon));
-      this.skirts.color(l.abajo, c.set(pants));
-      this.over.color(l.encima, c.set(l.encima === ALAS_ANGEL ? LOOK.alas[l.alas] : (OVER_COLOR[l.encima] ?? neon)));
-      this.heads.color(l.cara, c.set(skin));
-      const hair = hairIndex(l);
-      if (hair >= 0) this.hair.color(hair, c.set(LOOK.peloColor[l.peloColor]));
-      this.acc.color(l.accesorio, c.set(l.accesorio === OREJAS_ELFA ? skin : (ACC_COLOR[l.accesorio] ?? neon)));
-      if (l.accesorio !== CAJA) {
-        this.glasses.color(l.anteojos, c.set(GLASSES_COLOR[l.anteojos] ?? neon));
-        this.mouth.color(l.boca, c.set(neon));
+    for (const p of this.piezas.values()) p.n = 0;
+    for (const d of this.shown()) {
+      d.ropa = vestir(d.look).map((x) => ({ ...x, p: this.pieza(x), suelta: seSuelta(x) }));
+      for (const x of d.ropa) {
+        c.set(x.color);
+        // El casillero de la estampa viaja sumado al rojo (ver TELA en psxMaterial.ts).
+        if (x.estampa) c.r += x.estampa * 2;
+        for (let k = DOBLE[x.en] ? 2 : 1; k; k--) x.p.malla.setColorAt(x.p.n++, c);
       }
-      c.set(HAND_COLOR[l.mano] ?? neon);
-      this.held.color(l.mano, c);
-      if (BOTH_HANDS.has(l.mano)) this.held.color(l.mano, c);
-    });
-    for (const m of [this.thighs, this.shins, this.upperArms, this.foreArms, this.hands]) m.count = n * 2;
-    for (const p of this.parts) p.commit();
+    }
+    // (Cuántas se dibujan de cada una; las de prendas que no lleva nadie quedan en cero.)
+    for (const p of this.piezas.values()) p.malla.count = p.n;
     for (const m of this.all) if (m.instanceColor) m.instanceColor.needsUpdate = true;
   }
 
@@ -1587,7 +1083,6 @@ export class Crowd {
   private joint = new THREE.Matrix4();
   private local = new THREE.Matrix4();
   private out = new THREE.Matrix4();
-  private wide = new THREE.Matrix4();
   private euler = new THREE.Euler();
   /** Primero el giro y después la inclinación: se inclina para donde mira. */
   private rootEuler = new THREE.Euler(0, 0, 0, 'YXZ');
@@ -1607,18 +1102,24 @@ export class Crowd {
     return this.out.copy(this.joint).scale(this.scale.set(sx, sy, sz));
   }
 
-  /**
-   * Brazo o pierna: parte de arriba, articulación del medio y parte de abajo.
-   * Devuelve la matriz de la parte de abajo (la usan la mano, el calzado y lo que se lleva en la mano).
-   */
-  private limb(upper: THREE.InstancedMesh, lower: THREE.InstancedMesh, i: number, x: number, y: number, len: number, rx: number, rz: number, bendX: number, thick: number) {
+  /** Brazo o pierna: deja la matriz de la parte de arriba en `a` y la de abajo (con la mano o el pie) en `b`. */
+  private limb(a: THREE.Matrix4, b: THREE.Matrix4, x: number, y: number, len: number, rx: number, rz: number, bendX: number, thick: number) {
     this.bend(this.root, x, y, 0, rx, 0, rz);
-    upper.setMatrixAt(i, this.sized(thick, 1, thick));
+    a.copy(this.sized(thick, 1, thick));
     this.bend(this.out.copy(this.joint), 0, -len, 0, bendX, 0, 0);
-    const m = this.sized(thick, 1, thick);
-    lower.setMatrixAt(i, m);
-    return m;
+    b.copy(this.sized(thick, 1, thick));
   }
+
+  /** Las partes del cuerpo del que se está armando: [izquierda, derecha] o una sola. */
+  private partes = {
+    torso: [new THREE.Matrix4()],
+    cabeza: [new THREE.Matrix4()],
+    brazo: [new THREE.Matrix4(), new THREE.Matrix4()],
+    antebrazo: [new THREE.Matrix4(), new THREE.Matrix4()],
+    muslo: [new THREE.Matrix4(), new THREE.Matrix4()],
+    canilla: [new THREE.Matrix4(), new THREE.Matrix4()],
+    mano: [new THREE.Matrix4()],
+  };
 
   /**
    * @param beats tiempo de baile en beats (avanza solo mientras suena la música)
@@ -1628,7 +1129,7 @@ export class Crowd {
   update(beats: number, energy: number, t: number) {
     const e = energy;
     const p = this.pose;
-    for (const part of this.parts) part.reset();
+    for (const x of this.piezas.values()) x.n = 0;
     this.cigs.count = this.bottles.count = this.puffs.count = 0;
     this.shown().forEach((d, i) => {
       const l = d.look;
@@ -1664,38 +1165,23 @@ export class Crowd {
       this.root.compose(this.pos.set(d.x + p.sway * h, y, d.z), this.quat.setFromEuler(this.rootEuler.set(p.lean, facing + p.yaw, p.roll)), this.scale.set(h, h, h));
 
       const hip = 0.1 * b.w, shoulder = 0.2 * b.w + 0.055 * b.limb;
-      const leg = b.limb * (l.abajo === ANCHO ? 1.5 : 1);
-      const shoe = SHOE_MESH[l.calzado] ?? 0;
-      this.shoes.matrix(shoe, this.limb(this.thighs, this.shins, i * 2, hip, HIP_Y, THIGH, p.tL, p.tLz, p.kL, leg));
-      this.shoes.matrix(shoe, this.limb(this.thighs, this.shins, i * 2 + 1, -hip, HIP_Y, THIGH, p.tR, p.tRz, p.kR, leg));
-      const both = BOTH_HANDS.has(l.mano);
-      let hand = this.limb(this.upperArms, this.foreArms, i * 2, shoulder, SHOULDER_Y, UPPER, p.aLx, p.aLz, p.eL, b.limb);
-      this.hands.setMatrixAt(i * 2, hand);
-      if (both) this.held.matrix(l.mano, hand);
-      hand = this.limb(this.upperArms, this.foreArms, i * 2 + 1, -shoulder, SHOULDER_Y, UPPER, p.aRx, p.aRz, p.eR, b.limb);
-      this.hands.setMatrixAt(i * 2 + 1, hand);
+      const q = this.partes, head = q.cabeza[0], hand = q.antebrazo[1];
+      this.limb(q.muslo[0], q.canilla[0], hip, HIP_Y, THIGH, p.tL, p.tLz, p.kL, b.limb);
+      this.limb(q.muslo[1], q.canilla[1], -hip, HIP_Y, THIGH, p.tR, p.tRz, p.kR, b.limb);
+      this.limb(q.brazo[0], q.antebrazo[0], shoulder, SHOULDER_Y, UPPER, p.aLx, p.aLz, p.eL, b.limb);
+      this.limb(q.brazo[1], q.antebrazo[1], -shoulder, SHOULDER_Y, UPPER, p.aRx, p.aRz, p.eR, b.limb);
+      q.mano[0].copy(hand);
       // Fumando o tomando, en esa mano va el pucho o la botella (lo que llevaba se guarda un rato).
       const busy = doing === FUMAR || doing === AGUA;
-      // De dónde sale el pucho: entre los dedos (se anota ahora, que la matriz de la mano se pisa enseguida).
+      // De dónde sale el pucho: entre los dedos.
       if (doing === FUMAR) this.grip.set(0, HAND_Y - 0.04, 0.02).applyMatrix4(hand);
       if (doing === AGUA) this.grip.set(0, HAND_Y, 0.04).applyMatrix4(hand);
-      this.held.matrix(l.mano, busy ? this.hidden : hand);
-
-      const torso = this.wide.copy(this.root).scale(this.scale.set(b.w, 1, b.d));
-      this.torsos.matrix(l.estampa, torso);
-      this.tops.matrix(l.arriba, torso);
-      this.skirts.matrix(l.abajo, torso);
-      this.over.matrix(l.encima, torso);
-
+      q.torso[0].copy(this.root).scale(this.scale.set(b.w, 1, b.d));
       this.bend(this.root, 0, NECK_Y, 0, p.headRx, p.headRy, 0);
-      const head = this.sized(b.head, b.head, b.head);
-      this.heads.matrix(l.cara, head);
-      const hair = hairIndex(l);
-      if (hair >= 0) this.hair.matrix(hair, head);
-      this.acc.matrix(l.accesorio, head);
-      if (l.accesorio !== CAJA) {
-        this.glasses.matrix(l.anteojos, head);
-        this.mouth.matrix(l.boca, head);
+      head.copy(this.sized(b.head, b.head, b.head));
+      for (const x of d.ropa) {
+        const m = q[x.en];
+        for (let k = 0; k < m.length; k++) x.p.malla.setMatrixAt(x.p.n++, busy && x.suelta && k === m.length - 1 ? this.hidden : m[k]);
       }
       d.headY = y + (NECK_Y + 0.3 * b.head) * h;
       // La boca, donde esté la cabeza de verdad: el baile lo puede tener girado, inclinado o corrido.
@@ -1749,7 +1235,7 @@ export class Crowd {
     const d = this.dancers[i];
     if (!d) return null;
     const l = d.look;
-    const extra = l.accesorio ? (ACC_TOP[l.accesorio] ?? 0.16) : l.pelo === AFRO || l.pelo === RODETES || l.pelo === PUAS ? 0.2 : 0.04;
+    const extra = l.accesorio ? (ACC_TOP[l.accesorio] ?? 0.16) : l.pelo === AFRO || l.pelo === RODETES || l.pelo === PUAS || l.pelo === PARADO ? 0.2 : 0.04;
     return out.set(d.x, d.headY + extra * (BUILDS[l.cuerpo] ?? BUILDS[0]).head, d.z);
   }
 

@@ -248,6 +248,9 @@ export function makeFaceTexture(kind = 1): THREE.CanvasTexture {
  * El índice es el de LOOK.estampa menos uno: rayas, carita, disco, calavera, bastones, damero,
  * tie dye, alien, hongo, corazón, rayo, ojo, llamas, DR.
  */
+/** Las que dan toda la vuelta a la prenda (y siguen en las mangas); las otras van solo en el pecho. */
+export const PRINT_AROUND: ReadonlySet<number> = new Set([0, 4, 5, 6, 12, 14, 15, 16, 17, 18, 19, 24]);
+
 export function makePrintTexture(kind: number): THREE.CanvasTexture {
   const S = 16;
   const { canvas, ctx } = makeCanvas(S, S);
@@ -303,10 +306,66 @@ export function makePrintTexture(kind: number): THREE.CanvasTexture {
       if (h > 2) px('#ff8a00', [x, S - h + 2, 1, h - 2]);
       if (h > 5) px(DR.amarillo, [x, S - h + 5, 1, h - 5]);
     });
-  } else {
+  } else if (kind === 13) {
     const dr = ['DDDD..RRRR.', 'D...D.R...R', 'D...D.R...R', 'D...D.RRRR.', 'D...D.R.R..', 'D...D.R..R.', 'DDDD..R...R'];
     art(ctx, dr, { D: DR.negro, R: DR.negro }, 3, 5);
     art(ctx, dr, { D: DR.amarillo, R: DR.amarillo }, 2, 4);
+  }
+  if (kind === 14) {
+    // CAMUFLADO: manchas que empalman de un borde al otro.
+    const m = ['GG...KKK..GGGG..', 'GGG..KKKK..GG...', '.GG...KKK.......', '......KK...KK...', 'KK........KKKK..', 'KKK..GGG...KKK.K', 'KK..GGGGG.......', '.....GGGG...GG..', '......GG...GGGG.', '.KK........GGGG.', 'KKKK...KK...GG..', '.KKK..KKKK......', '......KKK....KK.', '..GG........KKKK', '.GGGG...GG...KK.', '.GGG...GGGG.....'];
+    art(ctx, m, { G: '#5a7a3a', K: '#26301e' });
+  } else if (kind === 15) {
+    // ANIMAL PRINT
+    px('#d89a4a', [0, 0, S, S]);
+    art(ctx, ['.KK....KKK...K..', 'K..K..K...K.KK..', 'K..K..K..K......', '.KK....KK....KK.', '.....K......K..K', '..KK.KK..KK.K..K', '.K..K...K..K.KK.', '.K..K...K..K....', '..KK..K..KK..K..', 'K.....KK.....KK.', '.KK........K....', 'K..K..KKK..KK..K', 'K..K.K...K......', '.KK..K..K...KKK.', '......KK...K...K', '..K........K..K.'], { K: '#2a1810' });
+  } else if (kind === 16) {
+    // FLORES
+    const flor = (x: number, y: number, c: string) => px(c, [x + 1, y, 2, 4], [x, y + 1, 4, 2]);
+    flor(1, 1, '#ff5ad0'); flor(9, 3, DR.crema); flor(3, 9, DR.amarillo); flor(11, 11, DR.rojo);
+    px(DR.amarillo, [2, 2, 2, 2], [10, 4, 2, 2]);
+    px(DR.rojo, [4, 10, 2, 2]);
+    px(DR.crema, [12, 12, 2, 2]);
+    px('#028a50', [6, 2, 1, 3], [14, 5, 1, 3], [8, 11, 1, 3], [0, 13, 1, 2], [7, 7, 2, 1]);
+  } else if (kind === 17) {
+    // VAQUITA
+    px(DR.crema, [0, 0, S, S]);
+    art(ctx, ['KK.....KKK......', 'KKK...KKKKK...KK', 'KK....KKKK....KK', '.......KK.......', '..KKK.......KK..', '.KKKKK.....KKKK.', '..KKKK......KKK.', '...KK...........', '........KKK.....', 'K......KKKKK...K', 'KK......KKKK..KK', 'K........KK....K', '...KK...........', '..KKKK......KK..', '..KKK......KKKK.', '............KK..'], { K: DR.negro });
+  } else if (kind === 18) {
+    // ESCOCES
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      const a = x % 8 < 3, b = y % 8 < 3;
+      if (a && b) px(DR.negro, [x, y, 1, 1]);
+      else if ((a || b) && (x + y) % 2) px(DR.negro, [x, y, 1, 1]);
+      if (x % 8 === 5 || y % 8 === 5) px(DR.amarillo, [x, y, 1, 1]);
+    }
+  } else if (kind === 19) {
+    // ESTRELLAS
+    const es = (x: number, y: number, c: string) => px(c, [x + 2, y, 1, 5], [x, y + 2, 5, 1], [x + 1, y + 1, 3, 3]);
+    es(1, 1, DR.amarillo); es(9, 8, DR.crema);
+    px(DR.crema, [11, 2, 1, 1], [3, 11, 1, 1], [7, 5, 1, 1], [6, 14, 1, 1]);
+  } else if (kind === 20) {
+    // ESQUELETO: las costillas.
+    px(DR.crema, [7, 1, 2, 12], [2, 1, 12, 1], [3, 3, 4, 1], [9, 3, 4, 1], [2, 5, 5, 1], [9, 5, 5, 1], [3, 7, 4, 1], [9, 7, 4, 1], [4, 9, 3, 1], [9, 9, 3, 1], [3, 13, 10, 1], [4, 14, 3, 1], [9, 14, 3, 1]);
+  } else if (kind === 21) {
+    // LA DIEZ
+    const n = ['.NN..NNNN.', 'NNN..N..N.', '.NN..N..N.', '.NN..N..N.', '.NN..N..N.', '.NN..N..N.', '.NN..NNNN.'].map((r) => r.replace(/N/g, 'N'));
+    art(ctx, n, { N: DR.negro }, 4, 5);
+    art(ctx, n, { N: DR.crema }, 3, 4);
+  } else if (kind === 22) {
+    // BOCA: abierta, con todos los dientes.
+    art(ctx, ['..RRR..RRR..', '.RRRRRRRRRR.', 'RRWWWWWWWWRR', 'RKWKWWKWWKKR', 'RKKKKKKKKKKR', 'RRKKPPPPKKRR', '.RRPPPPPPRR.', '..RRRRRRRR..'], { R: DR.rojo, W: DR.crema, K: DR.negro, P: '#ff8ad8' }, 2, 4);
+  } else if (kind === 23) {
+    // ERROR: la ventanita de siempre.
+    px(DR.negro, [1, 3, 14, 10]);
+    px('#d8d4c4', [2, 4, 12, 8]);
+    px('#2f6bff', [2, 4, 12, 2]);
+    px(DR.rojo, [12, 4, 2, 2], [4, 7, 3, 3]);
+    px(DR.crema, [5, 8, 1, 1]);
+    px(DR.negro, [8, 7, 5, 1], [8, 9, 3, 1]);
+  } else if (kind === 24) {
+    // Red (medias y mangas de red): no es una estampa del menú.
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) if ((x + y) % 8 === 0 || (x - y + S) % 8 === 0) px(DR.negro, [x, y, 1, 1]);
   }
   return toPSXTexture(canvas);
 }
@@ -330,35 +389,3 @@ export function makeHeartGlassesTexture(): THREE.CanvasTexture {
   return toPSXTexture(canvas);
 }
 
-/**
- * Casilleros de la paleta de detalle: [columna, fila]. Cada caja de un modelo apunta a uno.
- * Fila 0: tonos del color de la pieza (del más claro al más oscuro). Fila 1: colores fijos.
- */
-export const DETAIL = {
-  T0: [0, 0], T1: [1, 0], T2: [2, 0], T3: [3, 0],
-  W: [0, 1], K: [1, 1], G: [2, 1], Y: [3, 1], R: [4, 1], C: [5, 1], P: [6, 1], B: [7, 1],
-} as const;
-export type DetailCell = readonly [number, number];
-/** Punto de la textura (centro del casillero) para poner en los UV de una caja. */
-export const detailUv = (c: DetailCell): [number, number] => [(c[0] + 0.5) / 8, (c[1] + 0.5) / 2];
-
-/**
- * Paleta de 8×2 para los materiales con `detail`: con una sola malla y un solo color por
- * instancia, un modelo puede tener partes más oscuras y partes de color fijo.
- */
-export function makeDetailTexture(): THREE.DataTexture {
-  const shades = [255, 205, 160, 115, 255, 255, 255, 255];
-  const fixed = [DR.crema, DR.negro, '#8a8a9a', DR.amarillo, DR.rojo, '#00e5ff', '#ff8ad8', '#2f6bb0'];
-  const data = new Uint8Array(8 * 2 * 4);
-  const c = new THREE.Color();
-  for (let i = 0; i < 8; i++) {
-    data.set([shades[i], shades[i], shades[i], 0], i * 4);
-    c.set(fixed[i]);
-    data.set([Math.round(c.r * 255), Math.round(c.g * 255), Math.round(c.b * 255), 255], (8 + i) * 4);
-  }
-  const tex = new THREE.DataTexture(data, 8, 2, THREE.RGBAFormat);
-  tex.magFilter = tex.minFilter = THREE.NearestFilter;
-  tex.generateMipmaps = false;
-  tex.needsUpdate = true;
-  return tex;
-}

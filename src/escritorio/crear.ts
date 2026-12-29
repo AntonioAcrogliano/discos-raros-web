@@ -4,7 +4,7 @@ import { OUTFIT_NAMES, outfit } from '../sections/outfits';
 import { makeFaceTexture, makePrintTexture, sfx } from '../style-kit';
 import { mountTurnstile } from '../turnstile';
 import { datos, guardado, minus, pista } from './datos';
-import { Estudio, type Vista } from './estudio';
+import { Estudio, type Vista, foto } from './estudio';
 import { h } from './ventanas';
 
 /** El mismo borrador que usa el creador del boliche: lo que se arma en un lado sigue en el otro. */
@@ -89,12 +89,19 @@ function armar(cuerpo: HTMLElement, aBoliche: () => void) {
     return caja;
   };
 
-  const trajes = h('fieldset', {}, h('legend', {}, 'Conjunto'), ...OUTFIT_NAMES.map((n) => h('button', { type: 'button', className: 'op', onclick: () => { Object.assign(l, outfit(n)); sfx.select(); cambio(); } }, minus(n))));
+  // Cada conjunto se ve puesto: una fotito en vez de una lista de nombres (se sacan al abrir la solapa).
+  const sacar: (() => void)[] = [];
+  const trajes = h('fieldset', { className: 'trajes' }, h('legend', {}, 'Conjunto'), ...OUTFIT_NAMES.map((n) => {
+    const c = h('canvas', { width: 120, height: 150 });
+    sacar.push(() => foto({ ...l, baile: 0, ...outfit(n) }, c));
+    return h('button', { type: 'button', className: 'traje', onclick: () => { Object.assign(l, outfit(n)); sfx.select(); cambio(); } }, c, minus(n));
+  }));
   const paginas: [string, Vista, HTMLElement[]][] = [['Conjuntos', 'todo', [trajes]], ...LOOK_GROUPS.map((g): [string, Vista, HTMLElement[]] => [minus(g.name), g.view, g.keys.map(fila)])];
   const hoja = h('div', { className: 'hoja' });
   const solapas = h('div', { className: 'solapas', role: 'tablist' });
   const ver = (i: number) => {
     hoja.replaceChildren(...paginas[i][2]);
+    if (!i) sacar.splice(0).forEach((f) => f());
     hoja.scrollTop = 0;
     est.vista = paginas[i][1];
     [...solapas.children].forEach((b, j) => b.setAttribute('aria-selected', String(i === j)));

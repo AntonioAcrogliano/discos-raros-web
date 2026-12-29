@@ -166,6 +166,10 @@ html.escritorio, html.escritorio body { margin: 0; height: 100%; overflow: hidde
 .color { width: 38px; height: 38px; padding: 0; border: 1px solid #0007; border-radius: 3px; }
 .dibujo { width: 52px; height: 52px; padding: 2px; background: #fff; border: 1px solid #b8b8ac; border-radius: 3px; }
 .dibujo canvas { width: 100%; height: 100%; display: block; }
+.hoja .trajes { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); }
+.traje { display: flex; flex-direction: column; align-items: center; padding: 3px 2px 5px; font-size: 11px; line-height: 1.1; background: linear-gradient(#cfe3fb, #fff 70%); border: 1px solid #b8b8ac; border-radius: 3px; }
+.traje canvas { width: 72px; height: 90px; image-rendering: pixelated; }
+.traje:hover, .traje:active { border-color: #e5a01a; }
 .op.on { color: #fff !important; background: #316ac5; border-color: #1a4a9a; }
 .color.on, .dibujo.on { outline: 3px solid #e68b2c; outline-offset: 0; }
 .pie { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; padding: 8px; border-top: 1px solid #fff; }

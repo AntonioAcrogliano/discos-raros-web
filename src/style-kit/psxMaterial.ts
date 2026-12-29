@@ -45,6 +45,13 @@ uniform float uTime;
   uniform float uUvScale;
 #endif
 
+#ifdef TELA
+  // Ropa de los raros: rgb = tono (o color fijo); a = qué es (ver el fragment).
+  attribute vec4 tela;
+  varying vec4 vTela;
+  varying float vCelda;
+#endif
+
 float hash(float n) { return fract(sin(n) * 43758.5453); }
 
 varying vec2 vUv;
@@ -60,6 +67,9 @@ void main() {
     uv0 = uv * uUvScale;
   #endif
   vUv = uv0;
+  #ifdef TELA
+    vTela = tela;
+  #endif
   // Con InstancedMesh (la pista llena de gente) cada instancia trae su matriz y su color.
   mat4 model = modelMatrix;
   #ifdef USE_INSTANCING
@@ -68,6 +78,11 @@ void main() {
   vTint = vec3(1.0);
   #ifdef USE_INSTANCING_COLOR
     vTint = instanceColor;
+    #ifdef TELA
+      // El rojo trae sumado (de a 2) en qué casillero de la lámina está la estampa.
+      vCelda = floor(vTint.r / 2.0);
+      vTint.r -= vCelda * 2.0;
+    #endif
   #endif
 
   vec3 local = position, objectNormal = normal;
@@ -129,6 +144,18 @@ uniform float uFogNear;
 uniform float uFogFar;
 uniform float uOpacity;
 
+#ifdef TELA
+  varying vec4 vTela;
+  varying float vCelda;
+  /** Una lámina con todas las estampas y las caras: 8 columnas de casilleros de 16 píxeles. */
+  uniform vec2 uLamina;
+  vec4 casillero(vec2 p) {
+    float n = floor(vCelda + 0.5);
+    vec2 px = floor(clamp(p, 0.0, 0.9999) * 16.0) + 0.5;
+    vec2 q = vec2(mod(n, 8.0) * 16.0 + px.x, (floor(n / 8.0) + 1.0) * 16.0 - px.y);
+    return texture2D(map, vec2(q.x / uLamina.x, 1.0 - q.y / uLamina.y));
+  }
+#endif
 varying vec2 vUv;
 varying vec3 vAffine;
 varying vec3 vLight;
@@ -139,15 +166,26 @@ varying float vFogDepth;
 void main() {
   vec2 uv = mix(vUv, vAffine.xy / vAffine.z, uAffine);
   vec4 base = vec4(uColor * vTint, 1.0);
+  #ifdef TELA
+    // a: 0 = lisa, 0.25 = cara (se multiplica por la piel), 0.4 = estampa adelante, 0.5 = estampa que da la vuelta, 1 = color fijo.
+    float que = vTela.a;
+    if (que > 0.2 && que < 0.3) base.rgb *= casillero(uv).rgb;
+    else if (que > 0.35 && que < 0.6 && vCelda > 0.5) {
+      vec2 p = que > 0.45 ? fract(uv) : uv;
+      if (p.x >= 0.0 && p.x <= 1.0 && p.y >= 0.0 && p.y <= 1.0) {
+        vec4 tex = casillero(p);
+        base.rgb = mix(base.rgb, tex.rgb, step(0.5, tex.a));
+      }
+    }
+    base.rgb = que > 0.75 ? vTela.rgb : base.rgb * vTela.rgb;
+  #else
   if (uHasMap > 0.5) {
     vec4 tex = texture2D(map, uv);
-    // Detalle: los píxeles opacos son colores fijos (suela blanca, lente negro) y los
-    // transparentes oscurecen el color de la pieza (mechones, pliegues).
-    if (uDecal > 1.5) base.rgb = tex.a > 0.5 ? tex.rgb : base.rgb * tex.rgb;
     // Estampa: la textura se pega arriba del color donde es opaca (no se tiñe ni recorta).
-    else if (uDecal > 0.5) base.rgb = mix(base.rgb, tex.rgb, step(0.5, tex.a));
+    if (uDecal > 0.5) base.rgb = mix(base.rgb, tex.rgb, step(0.5, tex.a));
     else base *= tex;
   }
+  #endif
   if (base.a < 0.5) discard;
 
   vec3 light = vLight;
@@ -168,8 +206,8 @@ export interface PSXMaterialOptions {
   map?: THREE.Texture | null;
   /** La textura es una estampa sobre el color (remeras): donde es transparente se ve el color. */
   decal?: boolean;
-  /** La textura es una paleta de detalle (ver makeDetailTexture): tonos del color y colores fijos. */
-  detail?: boolean;
+  /** Ropa de los raros: cada vértice trae su tono en el atributo `tela` (ver piezas.ts). */
+  tela?: boolean;
   /** false = sin iluminación (sombras falsas, fondos, neones). */
   lit?: boolean;
   side?: THREE.Side;
@@ -198,17 +236,18 @@ export function makePSXMaterial(opts: PSXMaterialOptions = {}): PSXMaterial {
     side: opts.side ?? THREE.FrontSide,
     transparent,
     depthWrite: !transparent,
-    defines: opts.horneado ? { HORNEADO: 1 } : {},
+    defines: opts.horneado ? { HORNEADO: 1 } : opts.tela ? { TELA: 1 } : {},
     uniforms: {
       ...psxUniforms,
       uColor: { value: new THREE.Color(opts.color ?? 0xffffff) },
       map: { value: opts.map ?? null },
       uHasMap: { value: opts.map ? 1 : 0 },
-      uDecal: { value: opts.detail ? 2 : opts.decal ? 1 : 0 },
+      uDecal: { value: opts.decal ? 1 : 0 },
       uLit: { value: opts.lit === false ? 0 : 1 },
       uGlitch: opts.glitch ?? { value: 0 },
       uOpacity: { value: opts.opacity ?? 1 },
       uUvScale: { value: opts.horneado ?? 1 },
+      uLamina: { value: opts.tela && opts.map ? new THREE.Vector2(opts.map.width, opts.map.height) : new THREE.Vector2(1, 1) },
     },
   });
   return mat as PSXMaterial;

@@ -3,7 +3,8 @@ import { DR, DR_CYCLE, LOGO_ASPECT, type PSXMaterial, box, makeCanvas, makeLogoC
 import { type Look, randomLook } from '../../../shared/look';
 import { cargarModelo } from '../../style-kit/modelo';
 import { CLUB, bake, glow as glowMat, haz } from './club';
-import { CELU, Crowd, PUCHO } from './crowd';
+import { Crowd } from './crowd';
+import { CELU, PUCHO } from './piezas';
 import { CHARLANDO, EN_LA_FILA, ESPERANDO, FUMANDO } from './dances';
 
 /**

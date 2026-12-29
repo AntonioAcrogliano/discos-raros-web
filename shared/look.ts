@@ -9,25 +9,27 @@ export const LOOK = {
   cuerpo: ['NORMAL', 'FLACO', 'GRANDOTE', 'PETISO', 'LUNGO', 'CABEZON', 'GIGANTE'],
   piel: ['#f0d0b8', '#e8c0a0', '#c89a78', '#9c7358', '#6e4a34', '#7dff6a', '#8fa8ff', '#ff8ad8', '#ffe066', '#c8c8d0', '#b06aff'],
   cara: ['CONTENTO', 'SERIO', 'ENOJADO', 'SORPRENDIDO', 'DORMIDO', 'BIGOTE', 'BARBA', 'LENGUA', 'GUIÑO', 'HIPNOTIZADO', 'PAYASO', 'CHICLE', 'VAMPIRO'],
-  pelo: ['CORTO', 'LARGO', 'CRESTA', 'RULOS', 'PELADO', 'FLEQUILLO', 'COLITA', 'RODETES', 'DOS COLITAS', 'AFRO', 'RASTAS', 'PUAS'],
+  pelo: ['CORTO', 'LARGO', 'CRESTA', 'RULOS', 'PELADO', 'FLEQUILLO', 'COLITA', 'RODETES', 'DOS COLITAS', 'AFRO', 'RASTAS', 'PUAS', 'MULLET', 'TAZA', 'TRENZAS', 'PARADO'],
   peloColor: ['#141210', '#3e2a1e', '#6a4a2a', '#c09050', '#d8d8d8', '#ff004a', '#3f49ad', '#028a50', '#ff5ad0', '#00e5ff', '#b6ff00', '#ff8a00', '#9a4dff', '#f9f2e8'],
-  arriba: ['REMERA', 'MUSCULOSA', 'BUZO', 'TOP', 'EN CUERO', 'ARNES', 'CHALECO', 'VESTIDO'],
-  estampa: ['LISA', 'RAYAS', 'CARITA', 'DISCO', 'CALAVERA', 'BASTONES', 'DAMERO', 'TIE DYE', 'ALIEN', 'HONGO', 'CORAZON', 'RAYO', 'OJO', 'LLAMAS', 'DR'],
-  remera: ['#ff004a', '#ffe600', '#016239', '#fee0ea', '#f9f2e8', '#0f1217', '#2f6bb0', '#8a3ab0', '#ff7a3c', '#2ab0b0', '#b6ff00', '#ff5ad0', '#00e5ff', '#9a4dff', '#c8c8d0'],
-  abajo: ['LARGO', 'SHORT', 'POLLERA', 'ANCHO', 'TUTU'],
-  pantalon: ['#22283a', '#1a1a1a', '#5a6a8a', '#6a4a2a', '#f9f2e8', '#7a0024', '#b6ff00', '#ff5ad0', '#c8c8d0', '#ff7a3c', '#8a3ab0', '#00e5ff'],
-  zapas: ['#f9f2e8', '#0f1217', '#ff004a', '#ffe600', '#2f6bb0', '#b6ff00', '#ff5ad0', '#00e5ff', '#9a4dff', '#6a4a2a'],
-  accesorio: ['NADA', 'GORRA', 'PILUSO', 'LENTES', 'CUERNOS', 'AUREOLA', 'CAJA EN LA CABEZA', 'GORRO DE LANA', 'ANTENITAS', 'OREJITAS', 'AURICULARES', 'CORONA', 'VINCHA', 'CONO', 'CASCO', 'OREJAS DE ELFA'],
+  arriba: ['REMERA', 'MUSCULOSA', 'BUZO', 'TOP', 'EN CUERO', 'ARNES', 'CHALECO', 'VESTIDO', 'REMERON', 'INFLABLE', 'CAMISA ABIERTA', 'SACO', 'PELUCHE', 'PONCHO', 'PILOTO', 'RED'],
+  estampa: ['LISA', 'RAYAS', 'CARITA', 'DISCO', 'CALAVERA', 'BASTONES', 'DAMERO', 'TIE DYE', 'ALIEN', 'HONGO', 'CORAZON', 'RAYO', 'OJO', 'LLAMAS', 'DR', 'CAMUFLADO', 'ANIMAL PRINT', 'FLORES', 'VAQUITA', 'ESCOCESA', 'ESTRELLAS', 'ESQUELETO', 'LA DIEZ', 'BOCA', 'ERROR'],
+  remera: ['#ff004a', '#ffe600', '#016239', '#fee0ea', '#f9f2e8', '#0f1217', '#2f6bb0', '#8a3ab0', '#ff7a3c', '#2ab0b0', '#b6ff00', '#ff5ad0', '#00e5ff', '#9a4dff', '#c8c8d0', '#7a0024', '#22283a', '#6a4a2a'],
+  abajo: ['LARGO', 'SHORT', 'POLLERA', 'ANCHO', 'TUTU', 'CARGO', 'OXFORD', 'CALZAS', 'JARDINERO', 'POLAINAS'],
+  pantalon: ['#22283a', '#1a1a1a', '#5a6a8a', '#6a4a2a', '#f9f2e8', '#7a0024', '#b6ff00', '#ff5ad0', '#c8c8d0', '#ff7a3c', '#8a3ab0', '#00e5ff', '#ff004a', '#ffe600', '#016239', '#2f6bb0'],
+  zapas: ['#f9f2e8', '#0f1217', '#ff004a', '#ffe600', '#2f6bb0', '#b6ff00', '#ff5ad0', '#00e5ff', '#9a4dff', '#6a4a2a', '#016239', '#c8c8d0', '#ff8a00'],
+  accesorio: ['NADA', 'GORRA', 'PILUSO', 'LENTES', 'CUERNOS', 'AUREOLA', 'CAJA EN LA CABEZA', 'GORRO DE LANA', 'ANTENITAS', 'OREJITAS', 'AURICULARES', 'CORONA', 'VINCHA', 'CONO', 'CASCO', 'OREJAS DE ELFA', 'VAQUERO', 'HONGO', 'BOLA DE ESPEJOS', 'PATITO', 'TELE', 'PASAMONTAÑAS', 'GALERA'],
   baile: ['SALTITO', 'MANOS ARRIBA', 'PUÑO', 'ROBOT', 'CABECEO', 'SHUFFLE', 'PASITO', 'MOLINO', 'TWIST', 'AVIONCITO', 'POGO', 'HELICOPTERO', 'SENTADILLA', 'TIESO', 'ZOMBIE', 'TRAVOLTA'],
   // De acá para abajo, campos que se agregaron después: la primera opción es "como estaba antes".
-  anteojos: ['NADA', 'OSCUROS', 'RAVE', '3D', 'CORAZONES', 'ANTIPARRAS'],
+  anteojos: ['NADA', 'OSCUROS', 'RAVE', '3D', 'CORAZONES', 'ANTIPARRAS', 'FINITOS', 'REDONDOS', 'VISOR', 'PIXELADOS'],
   boca: ['NADA', 'CHUPETE', 'SILBATO', 'BARBIJO', 'CHUPETIN'],
-  encima: ['NADA', 'CADENA', 'RIÑONERA', 'MOCHILA', 'ALAS', 'CAPA', 'ALAS DE ANGEL'],
-  mano: ['NADA', 'PALITOS DE LUZ', 'ABANICO', 'AGUA', 'PULSERAS', 'GUANTES'],
-  calzado: ['ZAPAS', 'PLATAFORMAS', 'BOTAS', 'DESCALZO'],
+  encima: ['NADA', 'CADENA', 'RIÑONERA', 'MOCHILA', 'ALAS', 'CAPA', 'ALAS DE ANGEL', 'BUFANDA', 'COLLAR DE FLORES', 'PARLANTE', 'FLOTADOR', 'COLA DE ZORRO'],
+  mano: ['NADA', 'PALITOS DE LUZ', 'ABANICO', 'AGUA', 'PULSERAS', 'GUANTES', 'VINILO', 'PISTOLA DE AGUA', 'MARACAS'],
+  calzado: ['ZAPAS', 'PLATAFORMAS', 'BOTAS', 'DESCALZO', 'OJOTAS', 'PATINES', 'PANTUFLAS', 'ZAPATONES'],
   neon: ['#ff004a', '#ffe600', '#b6ff00', '#00e5ff', '#ff5ad0', '#9a4dff', '#ff8a00', '#f9f2e8', '#0f1217', '#016239'],
   // Color de las alas de ángel (las de hada van con el color de los accesorios). La primera: blancas, como eran.
   alas: ['#f9f2e8', '#0f1217', '#ff004a', '#ffe600', '#ff5ad0', '#00e5ff', '#b6ff00', '#9a4dff', '#ff8a00', '#c8c8d0'],
+  // El dibujo de la tela de lo de abajo.
+  dibujo: ['LISO', 'FRANJA', 'ROTO', 'CAMUFLADO', 'DAMERO', 'ANIMAL PRINT', 'ESCOCES', 'LLAMAS', 'VAQUITA', 'ESTRELLAS'],
 } as const;
 
 export type LookKey = keyof typeof LOOK;
@@ -35,7 +37,7 @@ export type Look = Record<LookKey, number>;
 export const LOOK_KEYS = Object.keys(LOOK) as LookKey[];
 
 /** Campos nuevos: un guardado viejo que no los trae vale igual (queda en la primera opción). */
-const OPTIONAL: ReadonlySet<LookKey> = new Set<LookKey>(['anteojos', 'boca', 'encima', 'mano', 'calzado', 'neon', 'alas']);
+const OPTIONAL: ReadonlySet<LookKey> = new Set<LookKey>(['anteojos', 'boca', 'encima', 'mano', 'calzado', 'neon', 'alas', 'dibujo']);
 
 /** Campos que solo se ofrecen en el menú con cierta opción de otro campo puesta: [campo, opción]. */
 export const LOOK_NEEDS: Partial<Record<LookKey, readonly [LookKey, number]>> = {
@@ -71,6 +73,7 @@ export const LOOK_LABELS: Record<LookKey, string> = {
   calzado: 'CALZADO',
   neon: 'COLOR DE LOS ACCESORIOS',
   alas: 'COLOR DE LAS ALAS',
+  dibujo: 'DIBUJO',
 };
 
 export type LookView = 'todo' | 'cabeza' | 'piernas';
@@ -80,7 +83,7 @@ export const LOOK_GROUPS: { name: string; view: LookView; keys: LookKey[] }[] = 
   { name: 'CUERPO', view: 'todo', keys: ['cuerpo', 'piel', 'cara'] },
   { name: 'CABEZA', view: 'cabeza', keys: ['pelo', 'peloColor', 'accesorio', 'anteojos', 'boca'] },
   { name: 'ARRIBA', view: 'todo', keys: ['arriba', 'remera', 'estampa'] },
-  { name: 'ABAJO', view: 'piernas', keys: ['abajo', 'pantalon', 'calzado', 'zapas'] },
+  { name: 'ABAJO', view: 'piernas', keys: ['abajo', 'pantalon', 'dibujo', 'calzado', 'zapas'] },
   { name: 'EXTRAS', view: 'todo', keys: ['encima', 'alas', 'mano', 'neon'] },
   { name: 'BAILE', view: 'todo', keys: ['baile'] },
 ];
@@ -111,6 +114,10 @@ export function randomLook(rnd: () => number = Math.random): Look {
   if (rnd() < 0.65) out.mano = 0;
   if (rnd() < 0.6) out.calzado = 0;
   if (rnd() < 0.5) out.alas = 0;
+  if (rnd() < 0.6) out.dibujo = 0;
+  if (rnd() < 0.35) out.estampa = 0;
+  // Estampado de pies a cabeza, no: si lo de abajo tiene dibujo, lo de arriba va liso (o al revés).
+  if (out.dibujo > 2 && out.estampa) out.dibujo = 0;
   if (rnd() < 0.85) out.piel = Math.floor(rnd() * 5);
   if (rnd() < 0.8) out.cuerpo = Math.floor(rnd() * 5);
   return out;
