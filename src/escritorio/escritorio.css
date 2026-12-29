@@ -211,8 +211,9 @@ html.escritorio, html.escritorio body { margin: 0; height: 100%; overflow: hidde
 .p-ritmos { display: flex; flex-direction: column; gap: 9px; padding: 9px; color: #f9f2e8; background: linear-gradient(#4a5266, #2a303d); }
 .p-ritmos .xp { color: #111 !important; }
 .p-ritmos .xp.verde { color: #fff !important; }
-.estilos { display: flex; gap: 5px; }
-.estilos .xp { flex: 1 1 auto; padding: 4px 6px; }
+.estilos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+.estilos .xp { min-width: 0; padding: 4px 2px; }
+.estilos .xp[aria-pressed=true] { color: #fff !important; background: #316ac5; border-color: #1a4a9a; }
 .pads { flex: 1; min-height: 150px; display: grid; grid-template: repeat(2, 1fr) / repeat(4, 1fr); gap: 7px; }
 .pad { position: relative; display: flex; flex-direction: column; justify-content: space-between; min-width: 0; padding: 7px; color: #15181f !important; font-weight: bold !important; text-align: left; background: var(--c); border: 0; border-radius: 6px; box-shadow: inset 0 -5px 0 #0003, 0 2px 4px #0008; touch-action: none; }
 .pad.on { outline: 3px solid #fff; }

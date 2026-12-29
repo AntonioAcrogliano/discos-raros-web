@@ -1,25 +1,24 @@
+import { KITS } from './kits';
 import { audioNow, drum, loadSounds, unlockAudio } from '../style-kit/sfx';
 import { type Ventana, h } from './ventanas';
 
 /**
- * La caja de ritmos: 8 sonidos y 16 pasos, como las de verdad. El escritorio entero baila al
- * tempo que se le ponga. El ritmo viaja en el link (#/ritmos/<código>): se pasa y le suena al otro.
+ * La caja de ritmos: 8 sonidos y 16 pasos, como las de verdad, con un kit por género. El bajo y los
+ * acordes ya vienen con su melodía (cada paso tiene su nota y la armonía da una vuelta de cuatro
+ * compases): se prenda lo que se prenda, suena a algo. El escritorio entero baila al tempo que se
+ * le ponga, y el ritmo viaja en el link (#/ritmos/<código>): se pasa y le suena al otro.
  */
-const PISTAS = ['bombo', 'caja', 'palmas', 'hat', 'platillo', 'bajo', 'acorde', 'scratch'] as const;
 const COLORES = ['#ff004a', '#ffe600', '#4fd0ff', '#7dff6a', '#ff8fd0', '#ff8a1f', '#f9f2e8', '#b56bff'];
-const NOMBRES = ['Bombo', 'Caja', 'Palmas', 'Hat', 'Platillo', 'Bajo', 'Acorde', 'Scratch'];
-/** Un arranque por estilo de los sets. Cada pista son 16 pasos; 'x' suena. */
-const ESTILOS: Record<string, [number, string[]]> = {
-  Techno: [138, ['x...x...x...x...', '', '....x.......x...', '..x...x...x...x.', '', '..xx..xx..xx..xx', '......x.........', '']],
-  House: [124, ['x...x...x...x...', '', '....x.......x...', 'x.x.x.x.x.x.x.x.', '..x...x...x...x.', '..x..x....x..x..', '...x..x....x....', '']],
-  DnB: [174, ['x.........x.....', '....x.......x...', '', 'x.x.x.x.x.x.x.x.', '', 'x.....x...x.....', '', '..............x.']],
-  UKG: [132, ['x.........x..x..', '', '....x.......x...', '..x..xx...x..xx.', '..x.......x.....', 'x..x......x..x..', '...x......x.....', '']],
-  Hardcore: [180, ['x...x...x...x...', '........x.......', '....x.......x...', '', '..x...x...x...x.', '..x...x...x...x.', 'x.....x.....x...', '............x...']],
-};
-type Ritmo = { bpm: number; pasos: number[] };
-const deEstilo = (n: string): Ritmo => ({ bpm: ESTILOS[n][0], pasos: ESTILOS[n][1].map((s) => [...s].reduce((a, c, i) => (c === 'x' ? a | (1 << i) : a), 0)) });
-const aCodigo = (r: Ritmo) => r.bpm.toString(16).padStart(2, '0') + r.pasos.map((p) => p.toString(16).padStart(4, '0')).join('');
-const deCodigo = (s: string): Ritmo | null => (/^[0-9a-f]{34}$/.test(s) ? { bpm: Math.max(80, Math.min(200, parseInt(s.slice(0, 2), 16))), pasos: PISTAS.map((_, i) => parseInt(s.slice(2 + i * 4, 6 + i * 4), 16)) } : null);
+const BOMBO = 0, HAT = 3, ABIERTO = 4, BAJO = 5, ACORDE = 6, EFECTO = 7;
+/** El hat va para un costado y el platillo y el efecto para el otro. */
+const LADO = [0, 0, 0, 0.25, -0.3, 0, 0, 0.35];
+/** El hat no pega siempre igual de fuerte. */
+const ACENTO = [1, 0.55, 0.8, 0.55];
+type Ritmo = { kit: number; bpm: number; pasos: number[] };
+const deKit = (n: number): Ritmo => ({ kit: n, bpm: KITS[n].bpm, pasos: KITS[n].pasos.map((s) => [...s].reduce((a, c, i) => (c === 'x' ? a | (1 << i) : a), 0)) });
+/** Dos cifras de tempo, cuatro por pista y una del kit (los links viejos no la traen: van con el primero). */
+const aCodigo = (r: Ritmo) => r.bpm.toString(16).padStart(2, '0') + r.pasos.map((p) => p.toString(16).padStart(4, '0')).join('') + r.kit.toString(16);
+const deCodigo = (s: string): Ritmo | null => (/^[0-9a-f]{34,35}$/.test(s) ? { kit: Math.min(KITS.length - 1, parseInt(s[34] ?? '0', 16)), bpm: Math.max(80, Math.min(200, parseInt(s.slice(0, 2), 16))), pasos: COLORES.map((_, i) => parseInt(s.slice(2 + i * 4, 6 + i * 4), 16)) } : null);
 
 /** Todo lo que baila en el escritorio, a este tempo (sin nada, al de siempre). */
 const pulso = (bpm: number | null) => {
@@ -28,19 +27,28 @@ const pulso = (bpm: number | null) => {
 };
 
 export function abrirRitmos(cuerpo: HTMLElement, _v: Ventana, resto: string) {
-  const r = deCodigo(resto) ?? deEstilo('Techno');
-  let elegida = 0, sonando = false, paso = 0, proximo = 0, reloj = 0;
+  const r = deCodigo(resto) ?? deKit(0);
+  let elegida = 0, sonando = false, paso = 0, compas = 0, proximo = 0, reloj = 0;
   const colas = new Set<number>();
 
-  const pads = PISTAS.map((_, i) => {
-    const b = h('button', { type: 'button', className: 'pad' }, h('span', {}, NOMBRES[i]), h('i', { className: 'puntos' }));
-    b.style.setProperty('--c', COLORES[i]);
+  const archivo = () => KITS[r.kit].archivo as `kit-${string}`;
+  const pads = COLORES.map((c, i) => {
+    const b = h('button', { type: 'button', className: 'pad' }, h('span'), h('i', { className: 'puntos' }));
+    b.style.setProperty('--c', c);
     b.addEventListener('pointerdown', () => tocar(i));
     // (Con el teclado o un lector de pantalla no hay pointerdown.)
     b.addEventListener('click', (e) => { if (e.detail === 0) tocar(i); });
     return b;
   });
   const teclas = Array.from({ length: 16 }, (_, i) => h('button', { type: 'button', className: 'paso', 'aria-label': `Paso ${i + 1}`, onclick: () => { r.pasos[elegida] ^= 1 << i; ver(); } }));
+  // Cambiar de género con el ritmo andando no lo corta: entra apenas baja el kit.
+  const estilos = KITS.map((k, i) => h('button', { type: 'button', className: 'xp', onclick: async () => {
+    unlockAudio();
+    await loadSounds(KITS[i].archivo as `kit-${string}`);
+    Object.assign(r, deKit(i));
+    ver();
+    if (!sonando) void arrancar();
+  } }, k.nombre));
   const play = h('button', { type: 'button', className: 'xp verde', onclick: () => (sonando ? parar() : arrancar()) });
   const bpm = h('input', { type: 'range', min: '80', max: '200', 'aria-label': 'Tempo', oninput: () => { r.bpm = Number(bpm.value); ver(); } });
   const cuanto = h('output');
@@ -60,6 +68,7 @@ export function abrirRitmos(cuerpo: HTMLElement, _v: Ventana, resto: string) {
     pads.forEach((b, i) => {
       b.classList.toggle('on', i === elegida);
       b.setAttribute('aria-pressed', String(i === elegida));
+      b.firstElementChild!.textContent = KITS[r.kit].nombres[i];
       b.querySelector('i')!.replaceChildren(...Array.from({ length: 16 }, (_, k) => h('u', { className: r.pasos[i] & (1 << k) ? 'on' : '' })));
     });
     teclas.forEach((b, k) => {
@@ -67,10 +76,21 @@ export function abrirRitmos(cuerpo: HTMLElement, _v: Ventana, resto: string) {
       b.classList.toggle('on', Boolean(r.pasos[elegida] & (1 << k)));
       b.setAttribute('aria-pressed', String(Boolean(r.pasos[elegida] & (1 << k))));
     });
+    estilos.forEach((b, i) => b.setAttribute('aria-pressed', String(i === r.kit)));
     bpm.value = String(r.bpm);
     cuanto.textContent = `${r.bpm}`;
     play.textContent = sonando ? 'Parar' : 'Play';
     pulso(sonando ? r.bpm : null);
+  };
+  /** Lo último que sonó del platillo abierto y del bajo: el golpe siguiente los corta. */
+  const cortes: Record<number, ((cuando: number) => void) | null> = {};
+  const suena = (i: number, cuando: number, p: number, c: number) => {
+    const k = KITS[r.kit], melodia = i === BAJO ? k.notas[p] : i === ACORDE || i === EFECTO ? k.tonos[p] : 0;
+    if (i === HAT || i === ABIERTO) cortes[ABIERTO]?.(cuando);
+    if (i === BAJO) cortes[BAJO]?.(cuando);
+    const cortar = drum({ kit: archivo(), donde: k.donde[i], cuando, vol: k.vol[i] * (i === HAT ? ACENTO[p % 4] : 1), tono: melodia + (i === BAJO || i === ACORDE ? k.vuelta[c] : 0), lado: LADO[i], armonia: i >= BAJO, bombo: i === BOMBO });
+    if (i === HAT || i === ABIERTO) cortes[ABIERTO] = i === ABIERTO ? cortar : null;
+    if (i === BAJO) cortes[BAJO] = cortar;
   };
   const golpe = (i: number) => {
     pads[i].classList.remove('pega');
@@ -80,7 +100,7 @@ export function abrirRitmos(cuerpo: HTMLElement, _v: Ventana, resto: string) {
   const tocar = (i: number) => {
     elegida = i;
     unlockAudio();
-    void loadSounds('ritmos').then(() => drum(PISTAS[i], 0));
+    void loadSounds(archivo()).then(() => suena(i, audioNow(), 0, compas));
     golpe(i);
     ver();
   };
@@ -90,8 +110,9 @@ export function abrirRitmos(cuerpo: HTMLElement, _v: Ventana, resto: string) {
     const ya = audioNow();
     if (proximo < ya - 0.2) proximo = ya + 0.05;
     while (proximo < ya + 0.14) {
-      const p = paso, suenan = PISTAS.map((_, i) => i).filter((i) => r.pasos[i] & (1 << p));
-      for (const i of suenan) drum(PISTAS[i], proximo);
+      const p = paso, suenan = COLORES.map((_, i) => i).filter((i) => r.pasos[i] & (1 << p));
+      // Los pasos pares, un pelo tarde: es lo que hace que un UKG se mueva y un techno marche.
+      for (const i of suenan) suena(i, proximo + (p % 2 ? (KITS[r.kit].swing * 15) / r.bpm : 0), p, compas);
       const id = window.setTimeout(() => {
         colas.delete(id);
         teclas.forEach((b, k) => b.classList.toggle('ahora', k === p));
@@ -100,15 +121,16 @@ export function abrirRitmos(cuerpo: HTMLElement, _v: Ventana, resto: string) {
       colas.add(id);
       proximo += 15 / r.bpm;
       paso = (paso + 1) % 16;
+      if (!paso) compas = (compas + 1) % 4;
     }
   };
   const arrancar = async () => {
     unlockAudio();
     sonando = true;
     ver();
-    await loadSounds('ritmos');
+    await loadSounds(archivo());
     if (!sonando || reloj) return;
-    paso = 0;
+    paso = compas = 0;
     proximo = audioNow() + 0.06;
     reloj = window.setInterval(anotar, 30);
   };
@@ -135,11 +157,11 @@ export function abrirRitmos(cuerpo: HTMLElement, _v: Ventana, resto: string) {
   document.addEventListener('visibilitychange', escondida);
 
   cuerpo.append(
-    h('div', { className: 'estilos' }, ...Object.keys(ESTILOS).map((n) => h('button', { type: 'button', className: 'xp', onclick: () => { Object.assign(r, deEstilo(n)); ver(); if (!sonando) void arrancar(); } }, n))),
+    h('div', { className: 'estilos' }, ...estilos),
     h('div', { className: 'pads' }, ...pads), h('div', { className: 'pasos' }, ...teclas),
     h('div', { className: 'mando' }, play, bpm, cuanto, h('button', { type: 'button', className: 'xp', onclick: () => { r.pasos.fill(0); ver(); } }, 'Borrar'), pasar));
   ver();
-  void loadSounds('ritmos');
+  void loadSounds(archivo());
   return () => {
     parar();
     removeEventListener('keydown', tecla);

@@ -311,9 +311,9 @@ export const street = {
   },
 };
 
-type Pack = keyof typeof SONIDOS;
+/** Un archivo de public/sonidos: los de menú, los de los juegos o un kit de la caja de ritmos. */
+type Pack = keyof typeof SONIDOS | `kit-${string}`;
 export type GameSound = keyof (typeof SONIDOS)['juegos'];
-export type Drum = keyof (typeof SONIDOS)['ritmos'];
 type Sound = keyof (typeof SONIDOS)['menu'] | GameSound;
 
 const files: Partial<Record<Pack, Promise<ArrayBuffer>>> = {};
@@ -358,7 +358,7 @@ export function loadSounds(p: Pack): Promise<AudioBuffer | null> {
 function play(name: Sound, vol = 1, rate = 0.97 + Math.random() * 0.06) {
   const ctx = actx;
   if (!ctx) return;
-  const p: Pack = name in SONIDOS.menu ? 'menu' : 'juegos';
+  const p = name in SONIDOS.menu ? 'menu' : 'juegos';
   const [at, dur] = (SONIDOS[p] as Record<string, readonly [number, number]>)[name];
   const go = (buf: AudioBuffer) => {
     const src = ctx.createBufferSource(), g = ctx.createGain();
@@ -378,15 +378,56 @@ function play(name: Sound, vol = 1, rate = 0.97 + Math.random() * 0.06) {
 /** El reloj del audio (en segundos): el único que no se atrasa, para la caja de ritmos. */
 export const audioNow = () => actx?.currentTime ?? 0;
 
-/** Un golpe de la caja de ritmos, en el momento `when` de audioNow() (0 = ya). */
-export function drum(name: Drum, when: number) {
-  const buf = ready.ritmos;
-  if (!actx || !buf) return;
-  const src = actx.createBufferSource(), g = actx.createGain();
+/** La mezcla de la caja de ritmos: la batería derecho, y el bajo y los acordes por un volumen que se agacha con cada bombo. */
+let mezcla: { bateria: AudioNode; armonia: GainNode } | null = null;
+export interface Golpe {
+  /** El kit (ver escritorio/kits.ts) y dónde está el sonido adentro del archivo: [empieza, dura]. */
+  kit: `kit-${string}`;
+  donde: readonly [number, number];
+  /** En qué momento de audioNow() (0 = ya). */
+  cuando: number;
+  vol: number;
+  /** Semitonos para arriba o para abajo. */
+  tono?: number;
+  /** -1 = izquierda, 1 = derecha. */
+  lado?: number;
+  /** Bajo, acordes y efectos: se corren cuando pega el bombo. */
+  armonia?: boolean;
+  /** Es el bombo: agacha a los demás. */
+  bombo?: boolean;
+}
+/** Un golpe de la caja de ritmos. Devuelve cómo cortarlo (el hat cerrado corta al abierto, un bajo al anterior). */
+export function drum(g: Golpe): ((cuando: number) => void) | null {
+  const ctx = actx, buf = ready[g.kit];
+  if (!ctx || !buf) return null;
+  if (!mezcla) {
+    const bateria = ctx.createGain(), armonia = ctx.createGain();
+    bateria.gain.value = 0.62;
+    bateria.connect(output(ctx));
+    armonia.connect(bateria);
+    mezcla = { bateria, armonia };
+  }
+  const at = Math.max(g.cuando, ctx.currentTime), src = ctx.createBufferSource(), v = ctx.createGain();
   src.buffer = buf;
-  g.gain.value = 0.6;
-  src.connect(g).connect(output(actx));
-  src.start(when, ...SONIDOS.ritmos[name]);
+  src.playbackRate.value = 2 ** ((g.tono ?? 0) / 12);
+  v.gain.value = g.vol;
+  src.connect(v);
+  const a = g.armonia ? mezcla.armonia : mezcla.bateria;
+  if (g.lado && ctx.createStereoPanner) {
+    const p = ctx.createStereoPanner();
+    p.pan.value = g.lado;
+    v.connect(p).connect(a);
+  } else v.connect(a);
+  src.start(at, ...g.donde);
+  if (g.bombo) {
+    const k = mezcla.armonia.gain;
+    k.setValueAtTime(0.35, at);
+    k.linearRampToValueAtTime(1, at + 0.16);
+  }
+  return (cuando) => {
+    v.gain.setValueAtTime(g.vol, cuando);
+    v.gain.linearRampToValueAtTime(0, cuando + 0.012);
+  };
 }
 
 /** Un sonido de los juegos. */

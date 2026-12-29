@@ -1,9 +1,9 @@
 """Fabrica los sonidos del sitio (menús y juegos): python scripts/sonidos.py [carpeta-demo]
 
 Todo sale de acá, sin muestras de nadie: batería, acordes de rave, púa, scratch y freno de bandeja,
-afinados en la misma tonalidad (la menor). Deja public/sonidos/menu.wav, juegos.wav y ritmos.wav (todos los
-sonidos en fila) y src/style-kit/sonidos.ts (dónde empieza y cuánto dura cada uno).
-Con una carpeta como argumento deja además un demo.mp3 para escucharlos de corrido.
+afinados en la misma tonalidad (la menor). Deja public/sonidos/menu.wav y juegos.wav (todos los sonidos
+en fila) y src/style-kit/sonidos.ts (dónde empieza y cuánto dura cada uno).
+Los de la caja de ritmos se hacen en scripts/kits.py. Con una carpeta como argumento deja además un demo.mp3 para escucharlos de corrido.
 """
 import subprocess, sys, wave
 from pathlib import Path
@@ -173,12 +173,6 @@ JUEGOS = {
     'final': (suma((0, 1, silbato(0.2)), (0.28, 1, silbato(0.2)), (0.56, 1, silbato(0.6))), 0.55),
 }
 
-# La caja de ritmos del escritorio (una pista por sonido, en este orden).
-RITMOS = {
-    'bombo': (bombo(0.36, 46, 190, 0.12), 0.95), 'caja': (caja(), 0.75), 'palmas': (sala(aplauso(), 0.25, 0.6), 0.75), 'hat': (hat(), 0.4),
-    'platillo': (hat(0.3, 0.09), 0.4), 'bajo': (bajo(-24), 0.8), 'acorde': (sala(stab(MENOR, 0.32, 0.1), 0.3, 0.5), 0.7), 'scratch': (scratch(0.22, vaiven(0.2, 0.22, 1.5)), 0.6),
-}
-
 def listo(x, pico):
     x = resample_poly(filtro(x, 'highpass', 30), 1, 2)
     fin = np.nonzero(np.abs(x) > np.abs(x).max() * 0.004)[0][-1] + 1
@@ -193,7 +187,7 @@ def escribe(ruta, x):
 if __name__ == '__main__':
     (RAIZ / 'public/sonidos').mkdir(exist_ok=True)
     hueco, ts, demo = np.zeros(int(0.03 * OUT)), [], []
-    for archivo, lista in (('menu', MENU), ('juegos', JUEGOS), ('ritmos', RITMOS)):
+    for archivo, lista in (('menu', MENU), ('juegos', JUEGOS)):
         fila, i, mapa = [], 0, []
         for n, (x, pico) in lista.items():
             y = listo(x, pico)
