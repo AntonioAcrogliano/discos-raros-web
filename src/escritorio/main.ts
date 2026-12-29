@@ -1,0 +1,198 @@
+import { CHAT_MAX, type SetInfo } from '../../shared/look';
+import { chat } from '../chat';
+import { REDES } from '../redes';
+import { blip, sfx, unlockAudio } from '../style-kit/sfx';
+import { alCambiar, datos, pista, sets } from './datos';
+import './escritorio.css';
+import { FOTOS } from './fotos';
+import { abrirPerfil, abrirRaros } from './raros';
+import { type Programa, arrancar, capa, h, img, ir, tareas } from './ventanas';
+
+/**
+ * El escritorio: la portada del sitio, una compu de 2001 desde donde se va a todos lados.
+ * Es liviana a propósito (HTML y dibujos hechos en Blender): el 3D se baja recién al armar tu
+ * raro, al mirar perfiles o al entrar al boliche (boliche.html).
+ */
+
+// Los links viejos a los juegos y a la foto del raro siguen andando: eso vive en el boliche.
+const vieja = /^#\/(pelea|futbol|compartir)$/.exec(location.hash);
+if (vieja) location.replace(`/boliche.html${vieja[1] === 'compartir' ? '' : '?directo'}${location.hash}`);
+
+const aBoliche = (extra = '') => {
+  sfx.start();
+  document.documentElement.classList.add('saliendo');
+  setTimeout(() => location.assign(`/boliche.html${extra}`), 420);
+};
+// Volver con el "atrás" del navegador trae la página como quedó: sin el telón.
+addEventListener('pageshow', () => document.documentElement.classList.remove('saliendo'));
+addEventListener('pointerdown', unlockAudio, { once: true });
+
+const externo = (href: string, cls: string, ...hijos: (Node | string)[]) => h('a', { href, className: cls, target: '_blank', rel: 'noopener' }, ...hijos);
+
+// --- Sets -------------------------------------------------------------------------------------
+function abrirSets(cuerpo: HTMLElement, _v: unknown, cual: string) {
+  const pantalla = h('div', { className: 'pantalla' }), titulo = h('strong'), yt = externo('https://www.youtube.com/@discosraros', 'xp', 'YouTube');
+  const lista = h('div', { className: 'lista' }, h('p', { className: 'cargando' }, 'Cargando...')), genero = h('select', { 'aria-label': 'Género' });
+  let todos: SetInfo[] = [], cerrado = false;
+  const poner = (s: SetInfo, sonar: boolean) => {
+    titulo.textContent = `#${s.number} ${s.name}`;
+    yt.href = s.url;
+    lista.querySelectorAll<HTMLElement>('.set').forEach((b) => b.classList.toggle('on', b.dataset.id === s.id));
+    if (sonar) pantalla.replaceChildren(h('iframe', { src: `https://www.youtube.com/embed/${s.id}?autoplay=1&playsinline=1&rel=0`, title: s.title, allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen', allowFullscreen: true }));
+    else pantalla.replaceChildren(h('button', { type: 'button', className: 'play', 'aria-label': `Poner ${s.name}`, onclick: () => poner(s, true) }, h('img', { src: s.thumb.replace(/\/(mq|sd)default/, '/hqdefault'), alt: '' }), h('i')));
+  };
+  const pintar = () => {
+    const sel = genero.value, ahora = lista.querySelector<HTMLElement>('.set.on')?.dataset.id;
+    lista.replaceChildren(...todos.filter((s) => !sel || s.genre === sel).map((s) => h('button', { type: 'button', className: `set${s.id === ahora ? ' on' : ''}`, 'data-id': s.id, onclick: () => { sfx.select(); poner(s, true); } },
+      h('img', { src: s.thumb, alt: '', loading: 'lazy' }), h('span', {}, h('b', {}, s.name), h('small', {}, `#${s.number}${s.genre ? ` · ${s.genre}` : ''}`)))));
+  };
+  genero.addEventListener('change', pintar);
+  const azar = h('button', { type: 'button', className: 'xp', onclick: () => { const s = todos[Math.floor(Math.random() * todos.length)]; if (s) poner(s, true); } }, 'Al azar');
+  cuerpo.append(h('div', { className: 'reproductor' }, pantalla, h('div', { className: 'mando' }, titulo, azar, yt)), h('div', { className: 'biblioteca' }, genero, lista));
+  void sets().then((l) => {
+    if (cerrado) return;
+    todos = l;
+    if (!l.length) return lista.replaceChildren(h('p', { className: 'cargando' }, 'No cargaron.'));
+    const g = [...new Set(l.map((s) => s.genre).filter(Boolean))].sort();
+    genero.append(h('option', { value: '' }, 'Todos'), ...g.map((x) => h('option', { value: x }, x)));
+    pintar();
+    const pedido = l.find((s) => s.id === cual);
+    poner(pedido ?? l.find((s) => !s.startsAt || Date.parse(s.startsAt) < Date.now()) ?? l[0], Boolean(pedido));
+  });
+  return () => { cerrado = true; };
+}
+
+// --- Fotos ------------------------------------------------------------------------------------
+function abrirFotos(cuerpo: HTMLElement) {
+  const grilla = h('div', { className: 'album' });
+  const ver = (i: number) => {
+    const f = FOTOS[(i + FOTOS.length) % FOTOS.length];
+    const otra = (d: number) => () => { sfx.move(); ver(i + d); };
+    cuerpo.replaceChildren(h('div', { className: 'visor' }, h('img', { src: `/escritorio/fotos/${f.foto}.webp`, alt: f.de, onclick: otra(1) }),
+      h('div', { className: 'mando' }, h('button', { type: 'button', className: 'xp', onclick: () => cuerpo.replaceChildren(grilla) }, 'Volver'), h('span', {}, f.de), h('button', { type: 'button', className: 'xp', 'aria-label': 'Anterior', onclick: otra(-1) }, '◄'), h('button', { type: 'button', className: 'xp', 'aria-label': 'Siguiente', onclick: otra(1) }, '►'))));
+  };
+  grilla.append(...FOTOS.map((f, i) => h('button', { type: 'button', onclick: () => { sfx.select(); ver(i); } }, h('img', { src: `/escritorio/fotos/${f.foto}-c.webp`, alt: '', loading: 'lazy' }), h('span', {}, f.de))));
+  cuerpo.append(grilla);
+}
+
+// --- Chat -------------------------------------------------------------------------------------
+function abrirChat(cuerpo: HTMLElement) {
+  const lista = h('div', { className: 'mensajes', role: 'log', 'aria-live': 'polite' }), pie = h('div', { className: 'escribir' }), gente = h('div', { className: 'gentechat' });
+  let ultimo = '';
+  const pintar = () => {
+    gente.textContent = chat.online ? `${chat.online} en línea` : 'Discos Raros';
+    const m = chat.messages, fin = m[m.length - 1]?.id ?? (chat.loaded ? '-' : '');
+    if (fin && fin === ultimo) return;
+    const abajo = !ultimo || lista.scrollHeight - lista.scrollTop - lista.clientHeight < 40;
+    ultimo = fin;
+    lista.replaceChildren(...(m.length ? m.map((x) => h('p', { className: x.raro === datos.mine?.id ? 'mio' : '' }, h('button', { type: 'button', onclick: () => ir(`raro/${x.raro}`) }, x.name), h('span', {}, x.text))) : [h('p', { className: 'cargando' }, chat.loaded ? 'Nadie escribió todavía.' : 'Cargando...')]));
+    if (abajo) lista.scrollTop = lista.scrollHeight;
+  };
+  const armarPie = () => {
+    if (pie.querySelector('input') && datos.mine) return;
+    if (!datos.mine) return pie.replaceChildren(h('button', { type: 'button', className: 'xp fuerte', onclick: () => ir('crear') }, 'Armá tu raro para escribir'));
+    const t = h('input', { maxLength: CHAT_MAX, placeholder: 'Mensaje', autocomplete: 'off', enterKeyHint: 'send', 'aria-label': 'Mensaje' }), b = h('button', { type: 'submit', className: 'xp fuerte' }, 'Enviar'), dice = h('small', { role: 'status' });
+    const f = h('form', {}, t, b, dice);
+    f.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (!t.value.trim() || b.disabled) return;
+      b.disabled = true;
+      dice.textContent = '';
+      chat.send(t.value.trim()).then(() => { t.value = ''; lista.scrollTop = lista.scrollHeight; }).catch((x: Error) => (dice.textContent = x.message)).finally(() => { b.disabled = false; t.focus(); });
+    });
+    pie.replaceChildren(f);
+  };
+  cuerpo.append(gente, lista, pie);
+  chat.start();
+  chat.setOpen(true);
+  const dejar = [chat.subscribe(pintar), alCambiar(() => { armarPie(); ultimo = ''; pintar(); })];
+  armarPie();
+  pintar();
+  return () => {
+    chat.setOpen(false);
+    dejar.forEach((f) => f());
+  };
+}
+
+// --- Juegos y quiénes somos ---------------------------------------------------------------------
+function abrirJuegos(cuerpo: HTMLElement) {
+  cuerpo.append(...[['pelea', 'Discos vs Raros'], ['futbol', 'Cabezazos']].map(([id, n]) => h('button', { type: 'button', className: 'juego', onclick: () => aBoliche(`?directo#/${id}`) }, h('img', { src: `/escritorio/juego-${id}.webp`, alt: '' }), h('b', {}, n))));
+}
+function abrirInfo(cuerpo: HTMLElement) {
+  cuerpo.append(h('div', { className: 'duo-info' }, h('i', { className: 'baila d' }), h('i', { className: 'baila r' })),
+    h('div', { className: 'sobre' }, h('h2', {}, 'Discos y Raros'), h('p', {}, 'Dos DJs. Un set nuevo por semana.'),
+      h('div', { className: 'botones' }, ...REDES.map((r) => externo(r.href, `xp ${r.cls}`, r.name.charAt(0) + r.name.slice(1).toLowerCase())), externo('https://ig.me/m/discosraros.arg', 'xp fuerte', 'Escribinos'))));
+}
+
+const p = (id: string, titulo: string, icono: string, w: number, alto: number, abrir: Programa['abrir']): Programa => ({ id, titulo, icono, w, h: alto, abrir });
+const PROGRAMAS = [
+  p('sets', 'Sets', 'sets', 860, 560, abrirSets),
+  p('fotos', 'Fechas', 'fotos', 700, 520, abrirFotos),
+  p('crear', 'Tu raro', 'raro', 780, 580, (c) => {
+    let cortar = () => {}, cerrado = false;
+    void import('./crear').then((m) => { if (!cerrado) cortar = m.abrirCrear(c, aBoliche); });
+    return () => { cerrado = true; cortar(); };
+  }),
+  p('raros', 'Raros', 'perfil', 700, 540, abrirRaros),
+  p('chat', 'Chat', 'chat', 420, 520, abrirChat),
+  p('juegos', 'Juegos', 'juegos', 600, 330, abrirJuegos),
+  p('info', 'Discos Raros', 'info', 480, 420, abrirInfo),
+  p('raro', 'Perfil', 'perfil', 600, 440, abrirPerfil),
+];
+// Las direcciones de antes, cuando todo vivía adentro del boliche.
+const ANTES: Record<string, string> = { '#/jugar': '#/juegos', '#/contacto': '#/info' };
+if (ANTES[location.hash]) history.replaceState(null, '', ANTES[location.hash]);
+
+// --- No tocar -----------------------------------------------------------------------------------
+const errores = h('div', { className: 'errores' });
+const QUEJAS = ['El vecino está golpeando la pared.', 'Música no apta para todo público.', 'Se perdió el piluso.', 'El bombo no responde.', 'Te dije que no tocaras.', 'Raros.dll realizó una operación rara.'];
+let toques = 0;
+function noTocar() {
+  const tanda = Math.min(12, 1 + toques * 3), x0 = Math.random() * 0.4, y0 = 0.08 + Math.random() * 0.2;
+  toques++;
+  for (let i = 0; i < tanda; i++) setTimeout(() => {
+    blip(220, 0.12, 'sawtooth', 0.04);
+    const cerrar = (e: Event) => { e.stopPropagation(); toques > 4 ? (errores.replaceChildren(), (toques = 0)) : v.remove(); };
+    const v = h('div', { className: 'error', role: 'alertdialog', 'aria-label': 'Error' }, h('header', { className: 'barra' }, h('span', { className: 'txt' }, 'discosraros.exe'), h('button', { type: 'button', className: 'ctl x', 'aria-label': 'Cerrar', onclick: cerrar })),
+      h('p', {}, h('i'), QUEJAS[(toques - 1 + i) % QUEJAS.length]), h('div', {}, h('button', { type: 'button', className: 'xp', onclick: cerrar }, 'Aceptar'), h('button', { type: 'button', className: 'xp', onclick: noTocar }, 'Subir volumen')));
+    v.style.left = `min(${x0 * 100}vw + ${i * 16}px, 100vw - 292px)`;
+    v.style.top = `min(${y0 * 100}vh + ${i * 22}px, 100vh - 190px)`;
+    errores.append(v);
+  }, i * 70);
+}
+
+// --- El escritorio --------------------------------------------------------------------------------
+const icono = (n: string, dibujo: string, run: () => void) => h('button', { type: 'button', className: 'icono', onclick: () => { sfx.select(); run(); } }, img(dibujo), h('span', {}, n));
+const cuantos = h('small');
+const boliche = h('button', { type: 'button', className: 'boliche', onclick: () => aBoliche() }, img('local', { alt: '' }), h('span', {}, 'BOLICHE.EXE', cuantos));
+const duo = h('button', { type: 'button', className: 'duo', 'aria-label': 'Quiénes son Discos y Raros', onclick: () => { sfx.select(); ir('info'); } }, h('i', { className: 'baila d' }), h('i', { className: 'baila r' }));
+
+const menu = h('nav', { className: 'menu', hidden: true });
+const quien = h('button', { type: 'button', className: 'quien-menu', onclick: () => ir(datos.mine ? `raro/${datos.mine.id}` : 'crear') });
+const apagado = h('button', { type: 'button', className: 'apagado', 'aria-label': 'Prender', hidden: true, onclick: () => { sfx.start(); apagado.hidden = true; } }, 'Tocá para prender');
+menu.append(quien, h('div', { className: 'menu-lista' }, h('button', { type: 'button', className: 'destacado', onclick: () => aBoliche() }, img('boliche'), 'Boliche'), ...PROGRAMAS.slice(0, 7).map((x) => h('button', { type: 'button', onclick: () => { sfx.select(); ir(x.id); } }, img(x.icono), x.titulo))),
+  h('footer', {}, ...REDES.map((r) => externo(r.href, r.cls, r.name.charAt(0) + r.name.slice(1).toLowerCase())), h('button', { type: 'button', onclick: () => { sfx.back(); apagado.hidden = false; } }, 'Apagar')));
+const inicio = h('button', { type: 'button', className: 'inicio', 'aria-expanded': 'false', onclick: () => { sfx.select(); abrirMenu(Boolean(menu.hidden)); } }, h('img', { src: '/escritorio/chat.webp', alt: '' }), 'Inicio');
+const abrirMenu = (si: boolean) => {
+  menu.hidden = !si;
+  inicio.setAttribute('aria-expanded', String(si));
+};
+document.addEventListener('click', (e) => { if (!inicio.contains(e.target as Node)) abrirMenu(false); });
+const hora = h('time');
+const reloj = () => { hora.textContent = new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false }); };
+reloj();
+setInterval(reloj, 5000);
+
+const saludar = () => {
+  quien.replaceChildren(img('raro'), datos.mine?.name ?? 'Armá tu raro');
+  cuantos.textContent = datos.total ? `${datos.total.toLocaleString('es-AR')} raros adentro` : '';
+};
+alCambiar(saludar);
+saludar();
+void pista;
+
+document.body.append(
+  h('main', { className: 'fondo' }, h('h1', {}, 'Discos Raros'), boliche, duo,
+    h('div', { className: 'iconos' }, ...PROGRAMAS.slice(0, 7).map((x) => icono(x.titulo, x.icono, () => ir(x.id))), icono('No tocar', 'notocar', noTocar))),
+  capa, errores, menu, h('div', { className: 'taskbar' }, inicio, tareas, hora), apagado, h('div', { className: 'telon' }));
+arrancar(PROGRAMAS);

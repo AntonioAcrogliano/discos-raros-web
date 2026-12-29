@@ -200,7 +200,12 @@ export interface Raro {
   look: Look;
   /** Lo que dice cuando lo tocan en la pista ('' o nada = no dice nada). */
   phrase?: string;
+  /** El tema de su perfil: el id de YouTube de su set favorito ('' o nada = no eligió). */
+  tema?: string;
 }
+
+/** Id de un video de YouTube. */
+export const TEMA_OK = /^[\w-]{11}$/;
 
 export interface SetInfo {
   id: string;

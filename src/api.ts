@@ -41,8 +41,10 @@ export interface PistaData {
 }
 export const fetchPista = () => api<PistaData>(`/api/raros?device=${deviceId()}`);
 
-export const saveRaro = (name: string, look: Look, phrase: string, token?: string) =>
-  api<{ raro: Raro; total: number }>('/api/raros', { method: 'POST', body: JSON.stringify({ device: deviceId(), name, look, phrase, token }) });
+export const saveRaro = (name: string, look: Look, phrase: string, token?: string, tema?: string) =>
+  api<{ raro: Raro; total: number }>('/api/raros', { method: 'POST', body: JSON.stringify({ device: deviceId(), name, look, phrase, token, tema }) });
+
+export const fetchRaro = (id: string) => api<{ raro: Raro }>(`/api/raros?id=${encodeURIComponent(id)}`).then((r) => r.raro);
 
 /** Un mensaje del chat, como viene del servidor (`raro` es el id de quien lo escribió). */
 export interface ChatMsg {

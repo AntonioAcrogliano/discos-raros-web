@@ -19,6 +19,7 @@ const ICONS = {
   raro: ['...XXX...', '..XXXXX..', '..XXXXX..', '...XXX...', '.XXXXXXX.', 'XXXXXXXXX', 'X.XXXXX.X', '..XX.XX..', '..XX.XX..'],
   juegos: ['.........', '.XXXXXXX.', 'XXXXXXXXX', 'XX.XXX.XX', 'X...X.X.X', 'XX.XXX.XX', 'XXXXXXXXX', 'XXX...XXX', '.X.....X.'],
   sobre: ['.........', 'XXXXXXXXX', 'XX.....XX', 'X.X...X.X', 'X..X.X..X', 'X...X...X', 'X.......X', 'XXXXXXXXX', '.........'],
+  salir: ['XXXXXXX..', 'X.....X..', 'X.......X', 'X...X..XX', 'X..XXXXXX', 'X...X..XX', 'X.......X', 'X.....X..', 'XXXXXXX..'],
   globo: ['.........', 'XXXXXXXXX', 'X.......X', 'X.X.X.X.X', 'X.......X', 'XXXXXXXXX', '..XX.....', '.X.......', '.........'],
 };
 
@@ -58,7 +59,9 @@ async function main() {
   // Se abren las puertas y se entra caminando; la interfaz aparece recién adentro.
   setChrome(false);
   // En la puerta el patova pide el nombre: con eso el raro ya queda creado y entra con vos.
-  const adentro = room.enter(import.meta.env.DEV && location.search.includes('autostart') && !location.search.includes('puerta'), async () => {
+  // Desde el escritorio se puede venir derecho a un juego (?directo#/pelea): se saltea la puerta, y al salir se vuelve al escritorio.
+  const directo = /[?&]directo\b/.test(location.search) && /^#\/(pelea|futbol)$/.test(location.hash);
+  const adentro = room.enter(directo || import.meta.env.DEV && location.search.includes('autostart') && !location.search.includes('puerta'), async () => {
     const d = await pista;
     return askAtDoor({ room, mine: d?.mine ?? null, onSaved: (raro, total) => onSaved(raro, total) });
   });
@@ -146,13 +149,14 @@ async function main() {
       setChrome(true);
     };
   };
-  const exit = () => go('');
+  const exit = () => (directo ? location.assign('/') : go(''));
   const openPelea = openGame(() => import('./pelea').then((m) => m.startPelea(stage, room, exit)));
   const openFutbol = openGame(() => import('./futbol').then((m) => m.startFutbol(stage, room, exit)));
 
   await adentro;
   setChrome(true);
   mountUi([
+    { path: 'escritorio', label: 'SALIR', icon: ICONS.salir, open: () => location.assign('/') },
     { path: 'sets', label: 'DISCOS', icon: ICONS.disco, open: () => openSets({ playing: () => room.playing()?.id ?? null, play: (s) => void sets.then((list) => room.play(s, list)) }) },
     {
       path: 'crear',

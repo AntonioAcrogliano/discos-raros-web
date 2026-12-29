@@ -1,5 +1,5 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
-import { cleanChat, cleanName, cleanPhrase, validLook } from '../shared/look.js';
+import { TEMA_OK, cleanChat, cleanName, cleanPhrase, validLook } from '../shared/look.js';
 import { getSets } from './sets.js';
 import { type ChatRow, getStore, usingSupabase } from './store.js';
 
@@ -73,13 +73,19 @@ export async function handleApi(req: Request, ip = clientIp(req)): Promise<Respo
 
     // --- Personajes ----------------------------------------------------------------
     if (path === '/api/raros' && req.method === 'GET') {
+      // `id`: uno solo, para abrir el link a un perfil (puede no venir en la muestra de la pista).
+      const id = url.searchParams.get('id');
+      if (id !== null) {
+        const raro = UUID.test(id) ? await store.byId(id) : null;
+        return raro ? json({ raro }) : fail(404, 'Ese raro no existe.');
+      }
       const device = url.searchParams.get('device') ?? '';
       const [total, raros, mine] = await Promise.all([
         store.count(),
         store.sample(RECENT, RANDOM),
         UUID.test(device) ? store.byDevice(device) : null,
       ]);
-      const me = mine ? { id: mine.id, name: mine.name, look: mine.look, phrase: mine.phrase ?? '' } : null;
+      const me = mine ? { id: mine.id, name: mine.name, look: mine.look, phrase: mine.phrase ?? '', tema: mine.tema ?? '' } : null;
       return json({ total, raros, mine: me }, 200, { 'cache-control': 'no-store' });
     }
 
@@ -100,7 +106,9 @@ export async function handleApi(req: Request, ip = clientIp(req)): Promise<Respo
       if (!existing && (await store.createdSince(ipHash, new Date(Date.now() - DAY).toISOString())) >= 5) {
         return fail(429, 'Demasiados personajes desde esta conexión. Volvé mañana.');
       }
-      const raro = await store.upsert({ device_id: device, ip_hash: ipHash, name, look, phrase });
+      // El tema del perfil se elige en el escritorio: si el pedido no lo trae, queda el que tenía.
+      const tema = typeof b.tema === 'string' ? (TEMA_OK.test(b.tema) ? b.tema : '') : (existing?.tema ?? '');
+      const raro = await store.upsert({ device_id: device, ip_hash: ipHash, name, look, phrase, tema });
       return json({ raro, total: await store.count() });
     }
 

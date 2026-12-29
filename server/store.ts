@@ -32,6 +32,7 @@ export interface Store {
   /** Los `recent` más nuevos + `random` al azar (sin repetir). */
   sample(recent: number, random: number): Promise<Raro[]>;
   byDevice(deviceId: string): Promise<RaroRow | null>;
+  byId(id: string): Promise<Raro | null>;
   /** Crea el personaje del dispositivo, o lo pisa si ya tenía uno. */
   upsert(row: NewRaro): Promise<Raro>;
   createdSince(ipHash: string, sinceIso: string): Promise<number>;
@@ -56,17 +57,18 @@ export interface NewRaro {
   name: string;
   look: Look;
   phrase: string;
+  tema: string;
 }
 
 /**
- * La frase se guarda adentro de la columna `look` (un JSON), como `frase`: así no hubo que
+ * La frase se guarda adentro de la columna `look` (un JSON), como `frase` (y el set favorito, como `tema`): así no hubo que
  * tocar las tablas ni la función de la pista. De acá para afuera viaja aparte, como `phrase`.
  */
-type Packed = Look & { frase?: unknown };
-const pack = ({ phrase, look, ...row }: NewRaro) => ({ ...row, look: { ...look, frase: phrase } });
-function unpack(packed: Look): { look: Look; phrase: string } {
-  const { frase, ...look } = packed as Packed;
-  return { look: look as Look, phrase: typeof frase === 'string' ? frase : '' };
+type Packed = Look & { frase?: unknown; tema?: unknown };
+const pack = ({ phrase, tema, look, ...row }: NewRaro) => ({ ...row, look: { ...look, frase: phrase, ...(tema ? { tema } : {}) } });
+function unpack(packed: Look): { look: Look; phrase: string; tema: string } {
+  const { frase, tema, ...look } = packed as Packed;
+  return { look: look as Look, phrase: typeof frase === 'string' ? frase : '', tema: typeof tema === 'string' ? tema : '' };
 }
 
 /** Lo que sale del servidor de un personaje. */
@@ -113,6 +115,12 @@ class SupabaseStore implements Store {
     const res = await this.call(`raros?device_id=eq.${encodeURIComponent(deviceId)}&limit=1`);
     const row = ((await res.json()) as RaroRow[])[0];
     return row ? full(row) : null;
+  }
+
+  async byId(id: string) {
+    const res = await this.call(`raros?id=eq.${encodeURIComponent(id)}&select=id,name,look&limit=1`);
+    const row = ((await res.json()) as Raro[])[0];
+    return row ? pub(row) : null;
   }
 
   async upsert(row: NewRaro) {
@@ -219,6 +227,11 @@ class FileStore implements Store {
   async byDevice(deviceId: string) {
     const row = (await this.load()).raros.find((r) => r.device_id === deviceId);
     return row ? full(row) : null;
+  }
+
+  async byId(id: string) {
+    const row = (await this.load()).raros.find((r) => r.id === id);
+    return row ? pub(row) : null;
   }
 
   async upsert(input: NewRaro) {
