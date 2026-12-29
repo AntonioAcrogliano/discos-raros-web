@@ -6,7 +6,8 @@ Redes: YouTube @discosraros · Instagram @discosraros.arg · Kick discosRaros.
 
 ## Qué es el sitio
 
-1. **Home = Boiler Room 3D**: una pista low-poly estilo PS1 con Discos y Raros en la cabina. Suena el último set de YouTube. Los visitantes crean un personaje y queda bailando en la pista para siempre.
+0. **Portada = el escritorio** (`index.html`, `src/escritorio/`): una compu con Windows XP desde donde se va a todos lados: sets, fechas (fotos), tu raro, perfiles, chat, juegos y BOLICHE.EXE.
+1. **El boliche = Boiler Room 3D** (`boliche.html`): una pista low-poly estilo PS1 con Discos y Raros en la cabina. Suena el último set de YouTube. Los visitantes crean un personaje y queda bailando en la pista para siempre.
 2. **Sets**: links a los sets (YouTube).
 3. **Chat** (`#/chat`): el chat de la pista, con lo último que se escribió y lo nuevo al instante. Para escribir hay que tener raro, y lo que escribís sale en un globito arriba de tu raro.
 4. **Contacto**: por ahora manda al Instagram (mensaje directo). El formulario con aviso por mail queda para más adelante; la API `/api/contact` y los mensajes del admin siguen estando.
@@ -17,6 +18,7 @@ Redes: YouTube @discosraros · Instagram @discosraros.arg · Kick discosRaros.
 - Look **PlayStation 1**: low-poly, texturas de baja resolución con filtro *nearest*, vertex jitter (snap de vértices), affine texture warping, dithering, paleta limitada, niebla, resolución interna baja escalada hacia arriba.
 - Bizarro, gracioso, un poco feo a propósito. Nada de UI "limpia y moderna": menús tipo juego de PS1, tipografías pixel, sonidos de menú.
 - La fuente de verdad visual es la **app de PCX** (carpeta agregada con `/add-dir`). Antes de inventar un efecto, fijate si ya existe ahí y reutilizalo.
+- La portada es la excepción: look Windows XP / old internet, con dibujos low-poly hechos en Blender. **Poco texto, nada sobreexplicado.** El celu primero: ahí cada ventana ocupa toda la pantalla. El perfil es un agregado: nada de lo demás puede exigirlo.
 - Todo lo visual compartido vive en `src/style-kit/` (paleta, shaders, materiales, fuentes, post-procesado). Ninguna escena define su propio look por fuera del kit.
 
 ## Stack
@@ -38,10 +40,10 @@ Redes: YouTube @discosraros · Instagram @discosraros.arg · Kick discosRaros.
 
 ## Modelos 3D
 
-- Discos y Raros ya existen en la app de PCX (`psx-viewer/characters/characters.json`), armados por código: **`persona1` = Discos**, **`persona2` = Raros**. Van con outfits del guardarropa de la app (`src/wardrobe.ts`): Discos con `deportivo` y Raros con `rockero`, más sus accesorios de siempre (piluso, anteojos).
+- Discos y Raros ya existen en la app de PCX (`psx-viewer/characters/characters.json`), armados por código: **`persona1` = Discos**, **`persona2` = Raros**. Son los modelos nuevos de la app (`discos2` y `raros2`, cuerpo de una sola malla): Discos con el look `deporte` y Raros con `cuero`, más sus accesorios de siempre (piluso, anteojos).
 - Discos y Raros son el mismo modelo low-poly en la cabina y en el juego de pelea: se hacen una vez y se reutilizan.
-- Están en `public/models/discos.glb` y `raros.glb`, exportados de la app de PCX con GLTFExporter (cabeza desde las fotos ya horneada en texturas de 64×64). No tienen skinning: son grupos anidados con nombre (`body`, `head`, `armL`, `foreL`, `legL`, `kneeL`…), los carga `src/characters/glbRig.ts` y se animan por código.
-- Para re-exportarlos (outfit nuevo, etc.): trabajar sobre una **copia** de `psx-viewer` (nunca sobre la carpeta original), construir `Character` con la entrada de `characters.json`, `await loadPhotos()`, nombrar las articulaciones del rig, pasar los materiales a `MeshBasicMaterial` y exportar con `GLTFExporter` en binario.
+- Están en `public/models/discos.glb` y `raros.glb`. El cuerpo es una malla con skinning sobre los grupos de siempre (`body`, `head`, `armL`, `foreL`, `legL`, `kneeL`…), más huesos de ayuda (`g0L`, `g1L`, `cL`, `f0L`…) que `wireHelpers` en `src/characters/glbRig.ts` acomoda solos al mover los brazos. Se animan por código, igual que antes.
+- Para re-exportarlos: trabajar sobre una **copia** de `psx-viewer` (nunca sobre la carpeta original), vestirlos con `vestirDe` en una escena del director con `pasos: 'sueltos'`, ponerles nombre a los huesos, pasar los materiales a `MeshBasicMaterial`, sacar párpados, boca y dientes, exportar con `GLTFExporter` y achicar con gltf-transform (texturas a 256 en webp y `quantize`).
 - Si un GLB no carga, entra el personaje de cajas de `src/characters/rig.ts` (mismo esqueleto).
 
 ## Convenciones
@@ -51,6 +53,10 @@ Redes: YouTube @discosraros · Instagram @discosraros.arg · Kick discosRaros.
 - Probar siempre en Chrome desktop y en un celular de gama media.
 
 ## Cómo está armado
+
+- **Escritorio** (`src/escritorio/`): es liviano a propósito, sin Three.js; el 3D (`estudio.ts`: un raro solo con fondo transparente) se baja recién al armar el raro o mirar perfiles. `ventanas.ts` maneja las ventanas (una dirección por ventana, `#/sets`; el "atrás" del celu las cierra), `main.ts` tiene la lista `PROGRAMAS` (para sumar una sección, se agrega ahí), `crear.ts` el creador y `raros.ts` los perfiles (`#/raro/<id>`). Las fotos de fechas se anotan en `fotos.ts`. Los juegos se abren con `boliche.html?directo#/pelea`: se saltea la puerta y al salir se vuelve al escritorio.
+- El set favorito del perfil va adentro de la columna `look`, como `tema` (igual que `frase`). Si el pedido no lo trae, el servidor deja el que había.
+- Los dibujos del escritorio (`public/escritorio/`) salen de Blender con `scripts/blender/escritorio.py` (`blender -b --factory-startup --python scripts/blender/escritorio.py -- <salida> public/brand/logo-dr.png sets,fotos,local,fondo,fondoV…`). `baile-d/r.webp` son tiras de 16 cuadros de los modelos nuevos.
 
 - `npm run dev` → http://localhost:5180 (el 5173 es del visor de PCX). `npm run build` chequea tipos y compila.
 - `src/style-kit/`: paleta, material PSX, post-procesado, texturas, títulos, sonidos y `PSXStage` (renderer + post + capa de textos + loop). Todas las escenas pasan por ahí.

@@ -29,4 +29,6 @@ export function guardado(raro: Raro, total: number) {
 }
 
 /** "MANOS ARRIBA" → "Manos arriba": en las ventanas no se grita. */
-export const minus = (s: string) => s.charAt(0) + s.slice(1).toLocaleLowerCase('es');
+export const minus = (s: string) => TILDES[s] ?? s.charAt(0) + s.slice(1).toLocaleLowerCase('es');
+/** Los nombres vienen sin tilde por la fuente del boliche; acá sí van. */
+const TILDES: Record<string, string> = { ANGEL: 'Ángel', CABEZON: 'Cabezón', HELICOPTERO: 'Helicóptero', '3D': '3D' };
