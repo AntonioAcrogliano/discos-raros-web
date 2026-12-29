@@ -128,6 +128,7 @@ export function createBoilerRoom(stage: PSXStage): BoilerRoom {
   barra.group.position.y = PALCO.h;
   if (import.meta.env.DEV) (window as unknown as { drPista: unknown }).drPista = { crowd, barra, tele: () => tele };
   const sotano = buildSotano();
+  sotano.group.add(club.sotano);
   scene.add(club.group, crowd.group, barra.group, sotano.group, djGroup, tele.object, afuera.group, patio.group);
 
   // --- Quién baila ---------------------------------------------------------------------
@@ -390,6 +391,8 @@ export function createBoilerRoom(stage: PSXStage): BoilerRoom {
     barra.update(t * 1.3, 1, t);
     // El sótano se ve recién desde el fondo (el pasillo, la escalera, adentro): desde el salón lo tapan las paredes.
     sotano.group.visible = stage.camera.position.z < CLUB.backZ + 1.5;
+    // El pasillo y el baño se ven por la puerta del fondo, a la izquierda de la tele.
+    club.atras.visible = stage.camera.position.x < 9;
     if (sotano.group.visible) sotano.update(beats, energy, t);
     const drop = music && mode === 'pista' ? music.drop : 0;
     djs.update(beats, energy, drop);

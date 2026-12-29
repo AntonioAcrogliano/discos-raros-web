@@ -23,6 +23,8 @@ export const psxUniforms = {
   uFogNear: { value: 3 },
   uFogFar: { value: 10 },
   uTime: { value: 0 },
+  /** Cuánto alumbran las luces quietas que vienen horneadas de Blender (ver modelo.ts). */
+  uHorneada: { value: 1 },
 };
 
 const VERTEX = /* glsl */ `
@@ -36,6 +38,12 @@ uniform vec3 uAmbient;
 uniform float uLit;
 uniform float uGlitch;
 uniform float uTime;
+#ifdef HORNEADO
+  // rgb: la luz de las lámparas (a la mitad); a: cuánto llega la luz del salón.
+  attribute vec4 luz;
+  uniform float uHorneada;
+  uniform float uUvScale;
+#endif
 
 float hash(float n) { return fract(sin(n) * 43758.5453); }
 
@@ -47,7 +55,11 @@ varying vec3 vWorldPos;
 varying float vFogDepth;
 
 void main() {
-  vUv = uv;
+  vec2 uv0 = uv;
+  #ifdef HORNEADO
+    uv0 = uv * uUvScale;
+  #endif
+  vUv = uv0;
   // Con InstancedMesh (la pista llena de gente) cada instancia trae su matriz y su color.
   mat4 model = modelMatrix;
   #ifdef USE_INSTANCING
@@ -88,12 +100,15 @@ void main() {
   gl_Position = clip;
 
   // Affine mapping: UV * w acá, / w en el fragment -> interpolación lineal en pantalla.
-  vAffine = vec3(uv * clip.w, clip.w);
+  vAffine = vec3(uv0 * clip.w, clip.w);
 
   // Gouraud: iluminación por vértice (una direccional + ambiente).
   vec3 n = normalize(mat3(model) * objectNormal);
   float d = max(dot(n, normalize(uLightDir)), 0.0);
   vLight = mix(vec3(1.0), uAmbient + uLightColor * d, uLit);
+  #ifdef HORNEADO
+    vLight = luz.rgb * 2.0 * uHorneada + luz.a * uAmbient;
+  #endif
 }
 `;
 
@@ -162,6 +177,8 @@ export interface PSXMaterialOptions {
   glitch?: { value: number };
   /** < 1 = material transparente (sombra falsa, haces de luz). */
   opacity?: number;
+  /** Pieza hecha en Blender, con la luz horneada en los vértices (atributo `luz`); el número multiplica las uv. */
+  horneado?: number;
 }
 
 export type PSXMaterial = THREE.ShaderMaterial & {
@@ -181,6 +198,7 @@ export function makePSXMaterial(opts: PSXMaterialOptions = {}): PSXMaterial {
     side: opts.side ?? THREE.FrontSide,
     transparent,
     depthWrite: !transparent,
+    defines: opts.horneado ? { HORNEADO: 1 } : {},
     uniforms: {
       ...psxUniforms,
       uColor: { value: new THREE.Color(opts.color ?? 0xffffff) },
@@ -190,6 +208,7 @@ export function makePSXMaterial(opts: PSXMaterialOptions = {}): PSXMaterial {
       uLit: { value: opts.lit === false ? 0 : 1 },
       uGlitch: opts.glitch ?? { value: 0 },
       uOpacity: { value: opts.opacity ?? 1 },
+      uUvScale: { value: opts.horneado ?? 1 },
     },
   });
   return mat as PSXMaterial;

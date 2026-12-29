@@ -1,7 +1,8 @@
 import * as THREE from 'three';
-import { DR, DR_CYCLE, LOGO_ASPECT, type PSXMaterial, box, makeCanvas, makeCheckerTexture, makeLogoCanvas, makePSXMaterial, makeWallTexture, setPSXMap, street, toPSXTexture } from '../../style-kit';
+import { DR, DR_CYCLE, LOGO_ASPECT, type PSXMaterial, box, makeCanvas, makeLogoCanvas, makePSXMaterial, setPSXMap, street, toPSXTexture } from '../../style-kit';
 import { type Look, randomLook } from '../../../shared/look';
-import { CLUB } from './club';
+import { cargarModelo } from '../../style-kit/modelo';
+import { CLUB, bake, glow as glowMat, haz } from './club';
 import { CELU, Crowd, PUCHO } from './crowd';
 import { CHARLANDO, EN_LA_FILA, ESPERANDO, FUMANDO } from './dances';
 
@@ -16,16 +17,12 @@ const TAU = Math.PI * 2;
 /** Medidas de la puerta (dos hojas) y de la vereda. */
 export const PUERTA = { halfW: 1.15, h: 2.7, z: CLUB.frontZ };
 
-/**
- * Pared de ladrillo. La textura se mide en metros desde (u0, v0), así varios paños pegados
- * (la fachada alrededor de la puerta) siguen las mismas hiladas. Va cortada en cuadros chicos:
- * con polígonos grandes la textura sin corrección de perspectiva se tuerce demasiado.
- */
-function brick(w: number, h: number, mat: THREE.Material, u0 = 0, v0 = 0) {
-  const geo = new THREE.PlaneGeometry(w, h, Math.max(1, Math.ceil(w / 0.8)), Math.max(1, Math.ceil(h / 0.8)));
-  const uv = geo.attributes.uv;
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, (u0 + uv.getX(i) * w) / 1.6, (v0 + uv.getY(i) * h) / 1.6);
-  return new THREE.Mesh(geo, mat);
+/** Las paredes lisas que se ven hasta que baja el modelo de Blender. */
+function liso(w: number, h: number, color: string, x: number, y: number, z: number, ry = 0, rx = 0) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h, Math.ceil(w / 2), Math.ceil(h / 2)), makePSXMaterial({ color }));
+  m.position.set(x, y, z);
+  m.rotation.set(rx, ry, 0);
+  return m;
 }
 
 export interface Afuera {
@@ -60,46 +57,47 @@ export function buildAfuera(): Afuera {
   const W = CLUB.halfW + 1.5, H = CLUB.ceilY;
   const updaters: ((beats: number, energy: number, t: number) => void)[] = [];
 
-  // --- Fachada: pared de ladrillo con el hueco de la puerta ---------------------------------
-  const wall = makePSXMaterial({ map: makeWallTexture('#2b1d33', '#120b18') });
+  // --- Lo quieto y los autos: hechos en Blender (scripts/blender/calle.py) -------------------
+  const gruesa = new THREE.Group();
   const side = W - halfW;
-  for (const s of [-1, 1]) {
-    const p = brick(side, H, wall, s < 0 ? -W : halfW);
-    p.position.set(s * (halfW + side / 2), H / 2, z);
-    group.add(p);
-  }
-  const top = brick(halfW * 2, H - h, wall, -halfW, h);
-  top.position.set(0, h + (H - h) / 2, z);
-  group.add(top);
-  // Marco de la puerta y escalón.
-  const frame = makePSXMaterial({ color: '#0a0a0e' });
-  for (const s of [-1, 1]) group.add(box(0.16, h + 0.16, 0.3, frame, s * (halfW + 0.08), (h + 0.16) / 2, z + 0.02));
-  group.add(box(halfW * 2 + 0.32, 0.16, 0.3, frame, 0, h + 0.08, z + 0.02));
-  group.add(box(halfW * 2 + 0.8, 0.1, 0.9, makePSXMaterial({ color: '#3a3644' }), 0, 0.05, z + 0.5));
+  for (const s of [-1, 1]) gruesa.add(liso(side, H, '#33222f', s * (halfW + side / 2), H / 2, z));
+  gruesa.add(liso(halfW * 2, H - h, '#33222f', 0, h + (H - h) / 2, z), liso(W * 2, 17, '#2c2933', 0, -0.02, z + 8.5, 0, -Math.PI / 2));
+  group.add(gruesa);
 
-  // Las dos hojas: giran sobre las bisagras de afuera y abren hacia la vereda.
-  const doorMat = makePSXMaterial({ color: DR.rojoOscuro });
-  const trim = makePSXMaterial({ color: DR.amarillo });
+  // Las dos hojas: giran sobre las bisagras de afuera y abren hacia la vereda. El ojo de buey y la
+  // rendija de abajo dejan ver la luz de adentro, que late con el bombo.
   const glow = makePSXMaterial({ color: DR.amarillo, lit: false });
   const hinges: THREE.Group[] = [];
   for (const s of [-1, 1]) {
     const hinge = new THREE.Group();
     hinge.position.set(s * halfW, 0, z + 0.04);
-    // La hoja va de la bisagra hacia el medio.
-    const cx = -s * (halfW / 2);
-    hinge.add(box(halfW - 0.02, h, 0.09, doorMat, cx, h / 2, 0));
-    hinge.add(box(halfW - 0.2, 0.08, 0.1, trim, cx, 0.34, 0.012));
-    hinge.add(box(halfW - 0.2, 0.08, 0.1, trim, cx, h - 0.34, 0.012));
-    // Ojo de buey: por ahí se ve la luz de adentro, que late con el bombo.
-    hinge.add(box(0.46, 0.46, 0.1, frame, cx, 1.75, 0.014));
-    hinge.add(box(0.34, 0.34, 0.1, glow, cx, 1.75, 0.022));
-    hinge.add(box(0.07, 0.42, 0.08, trim, -s * (halfW - 0.16), 1.2, 0.07));
+    const ojo = new THREE.Mesh(new THREE.CircleGeometry(0.2, 12), glow);
+    ojo.position.set(-s * (halfW / 2), 1.52, 0.115);
+    hinge.add(ojo);
     group.add(hinge);
     hinges.push(hinge);
   }
-  // Rendija de luz por debajo de la puerta.
-  const slit = box(halfW * 2, 0.03, 0.02, glow, 0, 0.115, z + 0.1);
+  const slit = box(halfW * 2, 0.03, 0.02, glow, 0, 0.115, z + 0.12);
   group.add(slit);
+  /** Los autos, que se muestran de a uno. */
+  const cars: { car: THREE.Group; raro: boolean }[] = [];
+  void cargarModelo('calle')
+    .then((m) => {
+      group.remove(gruesa);
+      group.add(m.zona('vereda'));
+      ['hojaI', 'hojaD'].forEach((n, i) => {
+        const hoja = m.pieza(n);
+        hoja.position.set(0, 0, 0);
+        hinges[i].add(hoja);
+      });
+      for (const n of ['taxi', 'taxi', 'auto1', 'auto2', 'camioneta', 'bondi']) {
+        const car = m.pieza(n);
+        car.visible = false;
+        group.add(car);
+        cars.push({ car, raro: n === 'bondi' });
+      }
+    })
+    .catch((e) => console.warn('No cargó la vereda de Blender: queda la obra gruesa.', e));
   updaters.push((beats, energy) => {
     const beat = Math.floor(beats);
     const pulse = Math.max(0, 1 - (beats - beat) * 2.2) * (0.35 + 0.65 * energy);
@@ -107,66 +105,35 @@ export function buildAfuera(): Afuera {
   });
 
   // --- Cartel: marquesina con el logo y foquitos que corren ---------------------------------
-  const signY = h + 1.75;
-  group.add(box(5.4, 2.7, 0.3, frame, 0, signY, z + 0.2));
+  const signY = h + 2.2;
   const logo = new THREE.Mesh(new THREE.PlaneGeometry(4.1, 4.1 / LOGO_ASPECT), makePSXMaterial({ lit: false }));
-  logo.position.set(0, signY, z + 0.37);
+  logo.position.set(0, signY, z + 0.43);
   logo.visible = false;
   group.add(logo);
   void makeLogoCanvas(128).then((cv) => {
     setPSXMap(logo.material as PSXMaterial, toPSXTexture(cv));
     logo.visible = true;
   });
-  const bulbs: PSXMaterial[] = [];
+  // Tres materiales para todos los foquitos: corren prendiéndose de a uno cada tres.
+  const bulbs = [0, 1, 2].map(() => makePSXMaterial({ color: DR.amarillo, lit: false }));
+  const foquitos = new THREE.Group();
+  let nb = 0;
   const bulb = (x: number, y: number) => {
-    const m = makePSXMaterial({ color: DR.amarillo, lit: false });
-    bulbs.push(m);
-    group.add(box(0.11, 0.11, 0.08, m, x, y, z + 0.38));
+    const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.08), bulbs[nb++ % 3]);
+    m.position.set(x, y, z + 0.44);
+    foquitos.add(m);
   };
-  for (let i = 0; i <= 12; i++) {
-    bulb(-2.52 + i * 0.42, signY + 1.2);
-    bulb(-2.52 + i * 0.42, signY - 1.2);
-  }
-  for (let i = 1; i <= 4; i++) {
-    bulb(-2.52, signY - 1.2 + i * 0.48);
-    bulb(2.52, signY - 1.2 + i * 0.48);
-  }
+  for (let i = 0; i <= 12; i++) bulb(-2.52 + i * 0.42, signY + 1.2);
+  for (let i = 1; i <= 4; i++) bulb(2.52, signY + 1.2 - i * 0.48);
+  for (let i = 12; i >= 0; i--) bulb(-2.52 + i * 0.42, signY - 1.2);
+  for (let i = 4; i >= 1; i--) bulb(-2.52, signY + 1.2 - i * 0.48);
+  group.add(bake(foquitos));
   updaters.push((_b, _e, t) => {
     const step = Math.floor(t * 6);
     bulbs.forEach((m, i) => m.uniforms.uColor.value.set((i + step) % 3 === 0 ? DR.crema : (i + step) % 3 === 1 ? DR.amarillo : '#6a5a10'));
     // El cartel parpadea cada tanto, como un tubo viejo.
     (logo.material as PSXMaterial).uniforms.uColor.value.setScalar(Math.sin(t * 1.3) > 0.985 || Math.sin(t * 7.1) > 0.995 ? 0.45 : 1);
   });
-
-  // --- Vereda, cordón y calle ---------------------------------------------------------------
-  const tiles = makeCheckerTexture('#3b3742', '#2c2933', 2, 16);
-  tiles.wrapS = tiles.wrapT = THREE.RepeatWrapping;
-  const plane = (w: number, d: number, mat: THREE.Material, x: number, y: number, zz: number, repeat = 1) => {
-    const geo = new THREE.PlaneGeometry(w, d, Math.ceil(w / 2), Math.ceil(d / 2));
-    const uv = geo.attributes.uv;
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w * repeat, uv.getY(i) * d * repeat);
-    const m = new THREE.Mesh(geo, mat);
-    m.rotation.x = -Math.PI / 2;
-    m.position.set(x, y, zz);
-    return m;
-  };
-  group.add(plane(W * 2, 5.4, makePSXMaterial({ map: tiles }), 0, 0, z + 2.7, 0.5));
-  group.add(box(W * 2, 0.16, 0.24, makePSXMaterial({ color: '#55505e' }), 0, -0.02, z + 5.5));
-  group.add(plane(W * 2, 12, makePSXMaterial({ color: '#16131c' }), 0, -0.1, z + 11.6));
-  // Rayas de la calle.
-  const paint = makePSXMaterial({ color: DR.crema, lit: false });
-  for (let i = -3; i <= 3; i++) group.add(plane(1.5, 0.16, paint, i * 3.6, -0.09, z + 9.5));
-
-  // --- Cosas de la puerta de un boliche -----------------------------------------------------
-  // Postes dorados con soga: la fila.
-  const gold = makePSXMaterial({ color: '#c9a227' });
-  const rope = makePSXMaterial({ color: DR.rojo });
-  for (const x of [-2.2, -4.4, -6.6, -8.8]) {
-    group.add(box(0.1, 1, 0.1, gold, x, 0.5, z + 1.7));
-    group.add(box(0.2, 0.06, 0.2, gold, x, 0.03, z + 1.7));
-    group.add(box(0.15, 0.1, 0.15, gold, x, 1.03, z + 1.7));
-  }
-  for (const x of [-3.3, -5.5, -7.7]) group.add(box(2.2, 0.07, 0.06, rope, x, 0.86, z + 1.7));
 
   // La fila: raros esperando para entrar. Son personajes como los de la pista, con looks al
   // azar (siempre los mismos: la semilla es fija). Unos miran el celu, otros charlan de a dos
@@ -223,39 +190,7 @@ export function buildAfuera(): Afuera {
   }
 
   // --- Autos que pasan por la calle, entre la vereda y el que mira ----------------------------
-  const dark = makePSXMaterial({ color: '#0a0a0e' });
-  const lightOn = makePSXMaterial({ color: DR.crema, lit: false });
-  const tail = makePSXMaterial({ color: DR.rojo, lit: false });
-  const glass = makePSXMaterial({ color: '#2a3a52' });
-  /** Un auto mirando hacia +x: carrocería, cabina, ruedas y luces. Con `sign`, cartel de taxi. */
-  const makeCar = (body: string, roof: string, long: number, tall: number, sign = false) => {
-    const g = new THREE.Group();
-    const b = makePSXMaterial({ color: body }), r = makePSXMaterial({ color: roof });
-    g.add(box(long, 0.52, 1.7, b, 0, 0.56, 0));
-    g.add(box(long * 0.5, tall, 1.56, r, -long * 0.06, 0.82 + tall / 2, 0));
-    g.add(box(long * 0.46, tall * 0.62, 1.6, glass, -long * 0.06, 0.84 + tall / 2, 0));
-    g.add(box(long * 0.5, 0.05, 1.5, r, -long * 0.06, 0.82 + tall, 0));
-    for (const wx of [-long * 0.31, long * 0.31]) {
-      for (const wz of [-0.82, 0.82]) {
-        const w = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.33, 0.22, 8), dark);
-        w.rotation.x = Math.PI / 2;
-        w.position.set(wx, 0.33, wz);
-        g.add(w);
-      }
-    }
-    for (const lz of [-0.6, 0.6]) {
-      g.add(box(0.06, 0.16, 0.3, lightOn, long / 2, 0.62, lz));
-      g.add(box(0.06, 0.14, 0.3, tail, -long / 2, 0.62, lz));
-    }
-    g.add(box(0.1, 0.16, 1.74, dark, long / 2 - 0.02, 0.36, 0), box(0.1, 0.16, 1.74, dark, -long / 2 + 0.02, 0.36, 0));
-    if (sign) g.add(box(0.5, 0.16, 0.24, makePSXMaterial({ color: DR.amarillo, lit: false }), -long * 0.06, 0.94 + tall, 0));
-    g.visible = false;
-    group.add(g);
-    return g;
-  };
-  // El taxi porteño (negro y amarillo), un par de autos y una camioneta.
-  const cars = [makeCar('#111318', DR.amarillo, 4.1, 0.52, true), makeCar(DR.rojo, DR.rojoOscuro, 3.9, 0.5), makeCar('#d8dce8', '#b8bcc8', 4, 0.5), makeCar(DR.verde, DR.verdeOscuro, 4.6, 0.72), makeCar('#111318', DR.amarillo, 4.1, 0.52, true)];
-  const LANE = z + 7.1, FAR = 20;
+  const LANE = z + 7.1, FAR = 23;
   let driving: { car: THREE.Group; dir: number; speed: number } | null = null;
   let nextCar = 2.5;
   let traffic = true;
@@ -268,10 +203,13 @@ export function buildAfuera(): Afuera {
         driving = null;
         nextCar = t + 4 + fr() * 7;
       }
-    } else if (traffic && t > nextCar) {
-      const car = cars[Math.floor(fr() * cars.length)];
+    } else if (traffic && cars.length && t > nextCar) {
+      // (El bondi pasa cada tanto: tapa todo.)
+      let elegido = cars[Math.floor(fr() * cars.length)];
+      if (elegido.raro && fr() < 0.5) elegido = cars[0];
+      const { car, raro } = elegido;
       const dir = fr() < 0.82 ? 1 : -1;
-      const speed = 9 + fr() * 5;
+      const speed = raro ? 8 : 9 + fr() * 5;
       car.visible = true;
       car.rotation.y = dir > 0 ? 0 : Math.PI;
       // Los que vienen de contramano van por el otro carril, más lejos del que mira.
@@ -291,25 +229,21 @@ export function buildAfuera(): Afuera {
     return step;
   }
 
-  // Farol con su haz.
-  const metal = makePSXMaterial({ color: '#3a3a44' });
-  group.add(box(0.14, 4.6, 0.14, metal, 4.6, 2.3, z + 4.2));
-  group.add(box(1, 0.12, 0.14, metal, 4.2, 4.6, z + 4.2));
-  group.add(box(0.36, 0.14, 0.3, makePSXMaterial({ color: DR.crema, lit: false }), 3.75, 4.5, z + 4.2));
-  const beamGeo = new THREE.CylinderGeometry(0.14, 1.5, 4.5, 6, 1, true);
-  beamGeo.translate(0, -2.25, 0);
-  const beam = new THREE.Mesh(beamGeo, makePSXMaterial({ color: DR.amarillo, lit: false, opacity: 0.1, side: THREE.DoubleSide }));
-  beam.position.set(3.75, 4.45, z + 4.2);
+  // El haz del farol.
+  const beamGeo = new THREE.CylinderGeometry(0.2, 1.7, 4.3, 8, 1, true);
+  beamGeo.translate(0, -2.15, 0);
+  const beam = new THREE.Mesh(beamGeo, glowMat('#ffd890', 0.28, haz()));
+  beam.position.set(3.75, 4.3, z + 4.2);
   beam.renderOrder = 2;
   group.add(beam);
   // Luna y estrellas, arriba del edificio.
   const moon = new THREE.Mesh(new THREE.CircleGeometry(0.9, 8), makePSXMaterial({ color: DR.crema, lit: false }));
-  moon.position.set(-7.5, 10.2, z - 3);
+  moon.position.set(-7.5, 13, z - 6);
   group.add(moon);
   const star = makePSXMaterial({ color: DR.rosa, lit: false });
   let seed = 23;
   const r = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
-  for (let i = 0; i < 26; i++) group.add(box(0.07, 0.07, 0.02, star, (r() - 0.5) * 30, H + 0.6 + r() * 5, z - 2));
+  for (let i = 0; i < 26; i++) group.add(box(0.07, 0.07, 0.02, star, (r() - 0.5) * 34, H + 4 + r() * 6, z - 6.5));
 
   // El patovica: grandote, de negro, con los brazos cruzados. Cabecea con el bombo, y cuando
   // llega alguien lo mira, revisa la lista y le abre la puerta.
@@ -537,113 +471,67 @@ export function buildPatio(): Patio {
   const depth = PATIO.front - PATIO.back, midZ = (PATIO.front + PATIO.back) / 2;
   const updaters: ((beats: number, energy: number, t: number) => void)[] = [];
 
-  // Piso de baldosas de patio y paredes: la del club (ladrillo oscuro) y las medianeras.
-  const floorTex = makeCheckerTexture('#7a3b2a', '#5e2c20', 2, 16);
-  floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping;
-  const fgeo = new THREE.PlaneGeometry(halfW * 2, depth, 6, 10);
-  const fuv = fgeo.attributes.uv;
-  for (let i = 0; i < fuv.count; i++) fuv.setXY(i, fuv.getX(i) * halfW, (fuv.getY(i) * depth) / 2);
-  const floor = new THREE.Mesh(fgeo, makePSXMaterial({ map: floorTex }));
-  floor.rotation.x = -Math.PI / 2;
-  floor.position.set(x, 0.01, midZ);
-  group.add(floor);
-  const club = makePSXMaterial({ map: makeWallTexture('#2b1d33', '#120b18') });
-  const fence = makePSXMaterial({ map: makeWallTexture('#4a3f37', '#2a221d') });
-  const back = brick(halfW * 2, wallH, fence);
-  back.position.set(x, wallH / 2, PATIO.back);
-  const right = brick(depth, wallH, fence);
-  right.rotation.y = -Math.PI / 2;
-  right.position.set(x + halfW, wallH / 2, midZ);
-  const left = brick(depth, 6.4, club);
-  left.rotation.y = Math.PI / 2;
-  left.position.set(x - halfW, 3.2, midZ);
-  group.add(back, right, left);
-  // La puerta por la que se sale del club, con la luz de adentro.
-  const dark = makePSXMaterial({ color: '#0a0a0e' });
+  // Piso, medianeras, fichines, parrilla y demás: hecho en Blender (`patio` en scripts/blender/calle.py).
+  const gruesa = new THREE.Group();
+  gruesa.add(liso(halfW * 2, depth, '#5e3426', x, 0, midZ, 0, -Math.PI / 2), liso(halfW * 2, wallH, '#4a3f37', x, wallH / 2, PATIO.back), liso(depth, wallH, '#4a3f37', x + halfW, wallH / 2, midZ, -Math.PI / 2), liso(depth, 6.4, '#33222f', x - halfW, 3.2, midZ, Math.PI / 2));
+  group.add(gruesa);
+  void cargarModelo('patio')
+    .then((m) => {
+      group.remove(gruesa);
+      group.add(m.zona('patio'), m.pieza('neonFichines'));
+    })
+    .catch((e) => console.warn('No cargó el patio de Blender: queda la obra gruesa.', e));
+
+  // La luz de adentro del club, por la puerta entreabierta.
   const glow = makePSXMaterial({ color: DR.rojo, lit: false });
-  group.add(box(0.1, 2.5, 1.5, dark, x - halfW + 0.05, 1.25, z - 2.6));
-  group.add(box(0.1, 2.2, 1.2, glow, x - halfW + 0.07, 1.1, z - 2.6));
+  group.add(box(0.1, 2.3, 1.2, glow, x - halfW + 0.09, 1.2, z - 2.6));
   updaters.push((beats, energy) => {
     const pulse = Math.max(0, 1 - (beats - Math.floor(beats)) * 2.2) * (0.3 + 0.7 * energy);
     glow.uniforms.uColor.value.set(DR.rojo).multiplyScalar(0.35 + 0.65 * pulse);
   });
 
   // Guirnaldas de foquitos de colores, de pared a pared (altas: la pelota pasa por abajo).
-  const lamps: PSXMaterial[] = [];
+  // Ocho materiales para todos los foquitos: cuatro colores, prendidos de a uno sí y uno no.
+  const lamps = Array.from({ length: 8 }, () => makePSXMaterial({ color: '#000', lit: false }));
   const wire = makePSXMaterial({ color: '#0a0a0e' });
+  const guirnaldas = new THREE.Group();
   for (const [zz, sag] of [[-3.2, 0.5], [-0.4, 0.75], [2.6, 0.6], [5.6, 0.7]]) {
     for (let i = 0; i <= 12; i++) {
-      const k = i / 12;
-      const px = x - halfW + k * halfW * 2, py = wallH + 0.3 - Math.sin(k * Math.PI) * sag;
-      const m = makePSXMaterial({ color: DR_CYCLE[i % DR_CYCLE.length], lit: false });
-      lamps.push(m);
-      group.add(box(0.14, 0.16, 0.14, m, px, py - 0.1, zz));
+      const at = (k: number) => [x - halfW + k * halfW * 2, wallH + 0.3 - Math.sin(k * Math.PI) * sag];
+      const [px, py] = at(i / 12);
+      const foco = new THREE.Mesh(new THREE.SphereGeometry(0.09, 6, 4), lamps[i % 8]);
+      foco.scale.y = 1.35;
+      foco.position.set(px, py - 0.12, zz);
+      guirnaldas.add(foco);
       if (i < 12) {
-        const nx = x - halfW + ((i + 1) / 12) * halfW * 2, ny = wallH + 0.3 - Math.sin(((i + 1) / 12) * Math.PI) * sag;
+        const [nx, ny] = at((i + 1) / 12);
         const seg = box(Math.hypot(nx - px, ny - py), 0.03, 0.03, wire, (px + nx) / 2, (py + ny) / 2, zz);
         seg.rotation.z = Math.atan2(ny - py, nx - px);
-        group.add(seg);
+        guirnaldas.add(seg);
       }
     }
   }
+  group.add(bake(guirnaldas));
   updaters.push((beats) => {
     const step = Math.floor(beats);
     lamps.forEach((m, i) => m.uniforms.uColor.value.set(DR_CYCLE[i % DR_CYCLE.length]).multiplyScalar((i + step) % 2 ? 1 : 0.35));
   });
 
-  // Los fichines: un mueble por juego, contra la medianera del fondo.
-  const cabinet = (cx: number, color: string, screen: THREE.Texture) => {
-    const body = makePSXMaterial({ color });
-    const g = new THREE.Group();
-    g.add(box(0.9, 1.1, 0.8, body, 0, 0.55, 0));
-    g.add(box(0.9, 0.9, 0.5, body, 0, 1.55, -0.15));
-    g.add(box(0.9, 0.3, 0.7, dark, 0, 2.1, -0.05));
-    const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.55), makePSXMaterial({ map: screen, lit: false }));
-    scr.position.set(0, 1.58, 0.11);
-    scr.rotation.x = -0.18;
-    g.add(scr);
-    // Tablero con palanca y botones.
-    const panel = box(0.9, 0.08, 0.42, dark, 0, 1.12, 0.3);
-    panel.rotation.x = 0.25;
-    g.add(panel, box(0.05, 0.16, 0.05, makePSXMaterial({ color: DR.crema }), -0.2, 1.22, 0.3), box(0.1, 0.1, 0.1, makePSXMaterial({ color: DR.rojo }), -0.2, 1.33, 0.3));
-    for (const [bx, c] of [[0.1, DR.amarillo], [0.26, DR.verdeClaro]] as const) g.add(box(0.09, 0.05, 0.09, makePSXMaterial({ color: c, lit: false }), bx, 1.18, 0.32));
-    g.position.set(cx, 0, z - halfD + 0.6);
-    group.add(g);
-    return scr.material as PSXMaterial;
-  };
-  // Bien separados: la ventana del menú va al medio de la pantalla y los taparía.
-  const screens = [cabinet(x - 3.6, DR.rojo, makeArcadeScreen('PELEA', DR.rojo, DR.amarillo)), cabinet(x + 3.6, DR.verdeClaro, makeArcadeScreen('FUTBOL', DR.verdeClaro, DR.crema))];
+  // Las pantallas de los fichines.
+  const screens = ([[x - 3.6, makeArcadeScreen('PELEA', DR.rojo, DR.amarillo)], [x + 3.6, makeArcadeScreen('FUTBOL', DR.verdeClaro, DR.crema)]] as const).map(([cx, map]) => {
+    const mat = makePSXMaterial({ map, lit: false });
+    const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.74, 0.52), mat);
+    scr.position.set(cx, 1.58, z - halfD + 0.6 + 0.015);
+    scr.rotation.x = -0.02;
+    group.add(scr);
+    return mat;
+  });
   updaters.push((_b, _e, t) => screens.forEach((m, i) => m.uniforms.uColor.value.setScalar(0.8 + 0.2 * Math.sin(t * 9 + i * 2))));
 
-  // Mesa de plástico con sillas, un cajón de birra, la parrilla y una planta.
-  const white = makePSXMaterial({ color: '#d8dce8' });
-  const table = (tx: number, tz: number) => {
-    group.add(box(1, 0.06, 1, white, tx, 0.74, tz));
-    for (const [dx, dz] of [[-0.4, -0.4], [0.4, -0.4], [-0.4, 0.4], [0.4, 0.4]]) group.add(box(0.06, 0.72, 0.06, white, tx + dx, 0.36, tz + dz));
-    for (const s of [-1, 1]) {
-      group.add(box(0.46, 0.05, 0.46, white, tx + s * 0.95, 0.44, tz));
-      group.add(box(0.05, 0.5, 0.46, white, tx + s * 1.17, 0.7, tz));
-    }
-    group.add(box(0.1, 0.24, 0.1, makePSXMaterial({ color: '#5a3a16' }), tx + 0.15, 0.89, tz - 0.1));
-  };
-  // Todo contra el fondo: de la línea de la cancha para adelante el patio queda libre.
-  table(x + 0.9, z - 3.7);
-  const crate = makePSXMaterial({ color: DR.amarillo });
-  group.add(box(0.5, 0.34, 0.36, crate, x - 1.7, 0.17, z - 4.5), box(0.5, 0.34, 0.36, crate, x - 1.65, 0.51, z - 4.55));
-  const iron = makePSXMaterial({ color: '#2a2a32' });
-  group.add(box(1.2, 0.8, 0.7, makePSXMaterial({ map: makeWallTexture('#6a4a3a', '#3a2a22') }), x + 5.3, 0.4, z - 2.4));
-  group.add(box(1.2, 0.05, 0.7, iron, x + 5.3, 0.9, z - 2.4));
+  // Las brasas de la parrilla.
   const ember = makePSXMaterial({ color: DR.rojo, lit: false });
-  group.add(box(1, 0.06, 0.5, ember, x + 5.3, 0.83, z - 2.4));
-  updaters.push((_b, _e, t) => ember.uniforms.uColor.value.set(DR.rojo).multiplyScalar(0.6 + 0.4 * Math.sin(t * 5)));
-  const pot = makePSXMaterial({ color: '#8a4a2a' });
-  const leaf = makePSXMaterial({ color: DR.verdeClaro });
-  for (const [px, pz] of [[x - 5.2, z - 4.5], [x + 5.2, z - 4.5]]) {
-    group.add(box(0.5, 0.5, 0.5, pot, px, 0.25, pz));
-    const plant = new THREE.Mesh(new THREE.ConeGeometry(0.5, 1.5, 5), leaf);
-    plant.position.set(px, 1.25, pz);
-    group.add(plant);
-  }
+  group.add(box(0.95, 0.06, 1.2, ember, x + 5.05, 0.9, z - 2.4));
+  updaters.push((_b, _e, t) => ember.uniforms.uColor.value.set('#ff5a1a').multiplyScalar(0.6 + 0.4 * Math.sin(t * 5)));
   // La luna, por arriba de la medianera.
   const moon = new THREE.Mesh(new THREE.CircleGeometry(0.8, 8), makePSXMaterial({ color: DR.crema, lit: false }));
   moon.position.set(x + 2.5, 7.6, z - halfD - 4);

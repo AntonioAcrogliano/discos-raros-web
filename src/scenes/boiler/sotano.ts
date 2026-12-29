@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { DR, FONT, type PSXMaterial, box, fontsReady, makeCanvas, makeCheckerTexture, makePSXMaterial, makeWallTexture, toPSXTexture } from '../../style-kit';
-import { ESCALERA, PALCO, PASILLO, SOTANO, bake, glow } from './club';
+import { DR, type PSXMaterial, box, makeCanvas, makePSXMaterial, toPSXTexture } from '../../style-kit';
+import { ESCALERA, PALCO, SOTANO, bake, glow, haz } from './club';
 
 /**
  * El sótano: un cuarto bajo, con luz roja y dos caños, abajo del fondo del boliche. Se baja por
@@ -13,41 +13,6 @@ export interface Sotano {
 }
 
 const TAU = Math.PI * 2;
-
-/** Una pared, un piso o un techo: un plano en pedazos de un metro (enteros, la textura se tuerce), con la textura repetida cada `tile` metros. */
-function plane(w: number, h: number, mat: PSXMaterial, tile = 2) {
-  const geo = new THREE.PlaneGeometry(w, h, Math.ceil(w), Math.ceil(h));
-  const uv = geo.attributes.uv;
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * w) / tile, (uv.getY(i) * h) / tile);
-  return new THREE.Mesh(geo, mat);
-}
-
-/** Cartel de neón (texto en un canvas chiquito, redibujado cuando carga la fuente). */
-function neon(text: string, color: string, w: number, h: number) {
-  const cv = makeCanvas(text.length * 9 + 8, 16);
-  const tex = toPSXTexture(cv.canvas);
-  const draw = () => {
-    const { ctx, canvas } = cv;
-    ctx.fillStyle = '#0a0a0e';
-    ctx.fillRect(0, 0, canvas.width, 16);
-    ctx.strokeStyle = color;
-    ctx.strokeRect(0.5, 0.5, canvas.width - 1, 15);
-    ctx.fillStyle = color;
-    ctx.font = `8px ${FONT}`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(text, canvas.width / 2, 9);
-    tex.needsUpdate = true;
-  };
-  draw();
-  void fontsReady().then(draw);
-  const sign = new THREE.Group();
-  const halo = new THREE.Mesh(new THREE.PlaneGeometry(w * 1.5, h * 2.2), glow(color, 0.1));
-  halo.position.z = 0.02;
-  halo.renderOrder = 1;
-  sign.add(new THREE.Mesh(new THREE.PlaneGeometry(w, h), makePSXMaterial({ map: tex, lit: false })), halo);
-  return sign;
-}
 
 /** Textura de telaraña: rojo con líneas negras que salen del medio y anillos. */
 function webTexture(base: string) {
@@ -239,70 +204,28 @@ function yellowGuy() {
 export function buildSotano(): Sotano {
   const group = new THREE.Group();
   const updaters: ((beats: number, energy: number, t: number, dt: number) => void)[] = [];
-  const { x0, x1, z0, z1, y, ceil, poles } = SOTANO;
-  const w = x1 - x0, d = z1 - z0, h = ceil - y, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+  const { y, ceil, poles } = SOTANO;
+  const h = ceil - y;
 
-  // --- El cuarto: ladrillo bordó, piso de damero rojo y techo bajo ----------------------------
-  const brick = makeWallTexture('#3a1420', '#14060c');
-  brick.wrapS = brick.wrapT = THREE.RepeatWrapping;
-  const wallMat = makePSXMaterial({ map: brick });
-  const put = (m: THREE.Mesh, x: number, yy: number, z: number, ry: number, rx = 0) => {
-    m.position.set(x, yy, z);
-    m.rotation.set(rx, ry, 0);
-    group.add(m);
-  };
-  const floorTex = makeCheckerTexture('#4a0f1e', '#12060a', 2, 8);
-  floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping;
-  put(plane(w, d, makePSXMaterial({ map: floorTex }), 1.2), cx, y + 0.005, cz, 0, -Math.PI / 2);
-  put(plane(w, d, makePSXMaterial({ map: brick, color: '#8a7090' })), cx, ceil, cz, 0, Math.PI / 2);
-  put(plane(w, h, wallMat), cx, y + h / 2, z0, 0);
-  put(plane(w, h, wallMat), cx, y + h / 2, z1, Math.PI);
-  put(plane(d, h, wallMat), x1, y + h / 2, cz, -Math.PI / 2);
-  // La de la izquierda, con el hueco de la escalera.
-  put(plane(ESCALERA.z0 - z0, h, wallMat), x0, y + h / 2, (z0 + ESCALERA.z0) / 2, Math.PI / 2);
-  put(plane(z1 - ESCALERA.z1, h, wallMat), x0, y + h / 2, (z1 + ESCALERA.z1) / 2, Math.PI / 2);
-
-  // --- La escalera: un túnel que baja derecho desde el pasillo, con leds rojos en los escalones ---
+  // (El cuarto, el telón, la escalera y las tarimas vienen de Blender: ver `sotano` en club.ts.)
   const sx0 = ESCALERA.x0, sx1 = ESCALERA.x1, sz = (ESCALERA.z0 + ESCALERA.z1) / 2, sw = ESCALERA.z1 - ESCALERA.z0;
-  const run = sx1 - sx0, rise = PALCO.h - y, top = PASILLO.ceil;
-  put(plane(run, top - y, wallMat), (sx0 + sx1) / 2, (top + y) / 2, ESCALERA.z0, 0);
-  put(plane(run, top - y, wallMat), (sx0 + sx1) / 2, (top + y) / 2, ESCALERA.z1, Math.PI);
-  put(plane(run, sw, makePSXMaterial({ map: brick, color: '#8a7090' })), (sx0 + sx1) / 2, top, sz, 0, Math.PI / 2);
-  // (Arriba del techo del sótano, el túnel termina en una pared.)
-  put(plane(sw, top - ceil, wallMat), sx1, (top + ceil) / 2, sz, -Math.PI / 2);
-  const wedge = new THREE.BoxGeometry(run, rise, sw);
-  const pos = wedge.attributes.position;
-  for (let i = 0; i < pos.count; i++) if (pos.getY(i) > 0 && pos.getX(i) > 0) pos.setY(i, -rise / 2 + 0.02);
-  const dark = makePSXMaterial({ color: '#1c0a12' });
-  const stair = new THREE.Mesh(wedge, dark);
-  stair.position.set((sx0 + sx1) / 2, y + rise / 2, sz);
-  group.add(stair);
+  const run = sx1 - sx0, rise = PALCO.h - y;
   const STEPS = 14;
   const stepLed = makePSXMaterial({ color: DR.rojo, lit: false });
-  for (let k = 1; k < STEPS; k++) {
-    const u = k / STEPS;
-    group.add(box(run / 40, 0.03, sw - 0.1, stepLed, sx0 + run * u, PALCO.h - rise * u + 0.015, sz));
+  for (let k = 0; k < STEPS; k++) {
+    group.add(box(0.03, 0.03, sw - 0.1, stepLed, sx0 + (run * (k + 1)) / STEPS + 0.03, PALCO.h - (rise * (k + 0.5)) / STEPS - 0.03, sz));
   }
-  // El cartel, colgado a la entrada del túnel, mirando al pasillo.
-  const entry = neon('SOTANO', DR.rojo, 1.5, 0.42);
-  entry.position.set(sx0 + 0.15, top - 0.45, sz);
-  entry.rotation.y = -Math.PI / 2;
-  group.add(entry);
-
   // --- Los caños, sus tarimas y una lámpara roja arriba de cada uno ------------------------------
   const chrome = makePSXMaterial({ color: '#d8dce8' });
-  const stage = makePSXMaterial({ color: '#1a0c14' });
   const rim = makePSXMaterial({ color: DR.rosa, lit: false });
   const lamp = makePSXMaterial({ color: DR.rojo, lit: false });
   for (const [px, pz] of poles) {
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, h, 8), chrome);
     pole.position.set(px, y + h / 2, pz);
-    const tarima = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.8, 0.12, 10), stage);
-    tarima.position.set(px, y + 0.06, pz);
-    const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.82, 0.82, 0.03, 10), rim);
+    const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.83, 0.83, 0.03, 16), rim);
     ring.position.set(px, y + 0.03, pz);
-    group.add(pole, tarima, ring, box(0.5, 0.12, 0.5, dark, px, ceil - 0.06, pz), box(0.36, 0.04, 0.36, lamp, px, ceil - 0.13, pz));
-    const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 1.1, h - 0.2, 8, 1, true).translate(0, -(h - 0.2) / 2, 0), glow(DR.rojo, 0.08));
+    group.add(pole, ring, box(0.36, 0.04, 0.36, lamp, px, ceil - 0.13, pz));
+    const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 1.1, h - 0.2, 8, 1, true).translate(0, -(h - 0.2) / 2, 0), glow(DR.rojo, 0.3, haz()));
     cone.position.set(px, ceil - 0.15, pz);
     cone.renderOrder = 2;
     group.add(cone);
@@ -314,13 +237,6 @@ export function buildSotano(): Sotano {
     rim.uniforms.uColor.value.set(Math.floor(beats / 4) % 2 ? DR.rosa : DR.rojo).multiplyScalar(0.5 + 0.5 * kick);
     stepLed.uniforms.uColor.value.set(DR.rojo).multiplyScalar(0.35 + 0.65 * kick);
   });
-  // Cartel adentro, en la pared del fondo, y un par de parlantes en las esquinas.
-  const inside = neon('SOTANO', DR.rosa, 2.6, 0.7);
-  inside.position.set(cx, y + 2.35, z0 + 0.04);
-  group.add(inside);
-  const cab = makePSXMaterial({ color: '#16161c' });
-  for (const sx of [x0 + 0.8, x1 - 0.8]) group.add(box(0.9, 1.4, 0.7, cab, sx, y + 0.7, z0 + 0.5));
-
   // --- Los dos bailarines ----------------------------------------------------------------------
   const dancers = [spiderGuy(), yellowGuy()].map((rig, i) => {
     group.add(rig.root);
@@ -369,7 +285,7 @@ export function buildSotano(): Sotano {
     }
   });
 
-  bake(group, [stair]);
+  bake(group);
   let last = 0;
   return {
     group,
