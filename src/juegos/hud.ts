@@ -1,4 +1,4 @@
-import { DR, FONT, blip, fitSize, outlined } from '../style-kit';
+import { DR, FONT, fitSize, outlined, sfx } from '../style-kit';
 import { PadEdges } from './gamepad';
 import { layerPoint } from './touch';
 
@@ -430,7 +430,7 @@ export class PauseMenu {
       else if (this.o.canPause()) {
         this.open = true;
         this.index = 0;
-        blip(440, 0.08);
+        sfx.back();
       } else this.o.onExit();
       return;
     }
@@ -444,7 +444,7 @@ export class PauseMenu {
   };
 
   private choose() {
-    blip(880, 0.08);
+    sfx.select();
     this.open = false;
     if (this.index === 1) this.o.onRestart();
     else if (this.index === 2) this.o.onExit();
@@ -459,7 +459,7 @@ export class PauseMenu {
       this.busy = true;
       this.open = !this.open;
       this.index = 0;
-      blip(440, 0.08);
+      sfx.back();
     } else if (this.open) {
       if (hit('up')) this.move(-1);
       else if (hit('down')) this.move(1);
@@ -470,7 +470,7 @@ export class PauseMenu {
 
   private move(d: number) {
     this.index = (this.index + d + PAUSE_OPTIONS.length) % PAUSE_OPTIONS.length;
-    blip(1320, 0.03, 'square', 0.03);
+    sfx.move();
   }
 
   draw(ctx: CanvasRenderingContext2D, w: number, h: number, t: number, controls: Control[]) {

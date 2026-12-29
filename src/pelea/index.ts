@@ -4,7 +4,7 @@ import { type Rig, buildBoxRig } from '../characters/rig';
 import type { BoilerRoom } from '../scenes/boiler';
 import { PATIO } from '../scenes/boiler/afuera';
 import { DISCOS_COLORS, RAROS_COLORS } from '../scenes/boiler/djs';
-import { DR, type PSXMaterial, type PSXStage, blip, box, fitSize, makePSXMaterial, makeRecordTexture, outlined, titleUnit } from '../style-kit';
+import { DR, type PSXMaterial, type PSXStage, box, fitSize, gameSound, loadSounds, makePSXMaterial, makeRecordTexture, outlined, sfx, titleUnit } from '../style-kit';
 import { type Control, PauseMenu, type SelectView, banner, dim, drawSelect, hudTouch, resultBox, selectClicks, topBand } from '../juegos/hud';
 import { mountTouchPad, onTouchUi } from '../juegos/touch';
 import { isTouch } from '../ui/dom';
@@ -55,6 +55,7 @@ export interface Pelea {
 }
 
 export async function startPelea(stage: PSXStage, room: BoilerRoom, onExit: () => void): Promise<Pelea> {
+  void loadSounds('juegos');
   const [rigA, rigB] = await Promise.all([loadRig('discos.glb', DISCOS_COLORS), loadRig('raros.glb', RAROS_COLORS)]);
   const fighters = [new Fighter('DISCOS', rigA, ARENA_Z), new Fighter('RAROS', rigB, ARENA_Z)] as const;
   const group = new THREE.Group();
@@ -86,8 +87,8 @@ export async function startPelea(stage: PSXStage, room: BoilerRoom, onExit: () =
     mesh.renderOrder = 2;
     group.add(mesh);
     shots.push(shot);
-    if (kind === 'vinilo') blip(900, 0.18, 'triangle', 0.08);
-    else blip(180, 0.2, 'sine', 0.1);
+    if (kind === 'vinilo') gameSound('vinilo');
+    else gameSound('humo');
   };
   const clearShots = () => {
     for (const s of shots) s.mesh.removeFromParent();
@@ -159,7 +160,7 @@ export async function startPelea(stage: PSXStage, room: BoilerRoom, onExit: () =
     placeFighters();
     clock = ROUND_SECONDS;
     setPhase('intro');
-    blip(440, 0.12);
+    gameSound('campana');
   };
   const endRound = (winner: Fighter | null) => {
     if (winner) {
@@ -171,8 +172,7 @@ export async function startPelea(stage: PSXStage, room: BoilerRoom, onExit: () =
       }
     }
     setPhase('ko');
-    blip(220, 0.5, 'sawtooth', 0.09);
-    blip(110, 0.7, 'sawtooth', 0.09, 0.12);
+    gameSound('ko', 1, 1);
   };
   placeFighters();
 
@@ -190,8 +190,7 @@ export async function startPelea(stage: PSXStage, room: BoilerRoom, onExit: () =
       a.landed = true;
       a.throwFoe(b);
       say('AGARRE!', DR.rojo);
-      blip(260, 0.1, 'square', 0.08);
-      blip(520, 0.3, 'triangle', 0.07, 0.1);
+      gameSound('agarre');
       return;
     }
     a.landed = true;
@@ -207,14 +206,13 @@ export async function startPelea(stage: PSXStage, room: BoilerRoom, onExit: () =
     if (b.blocks(atk.level)) {
       b.takeBlock(atk, from);
       (spark.material as PSXMaterial).uniforms.uColor.value.set(DR.crema);
-      blip(520, 0.05, 'square', 0.06);
+      gameSound('bloqueo');
       hitstop = 0.04;
       say('BLOQUEO', DR.crema);
     } else {
       b.takeHit(atk, from);
       (spark.material as PSXMaterial).uniforms.uColor.value.set(atk.damage > 10 ? DR.rojo : DR.amarillo);
-      blip(150, 0.14, 'sawtooth', 0.14);
-      blip(70, 0.18, 'square', 0.12, 0.02);
+      gameSound(atk.damage > 10 ? 'golpeFuerte' : Math.random() < 0.5 ? 'golpe1' : 'golpe2');
       hitstop = atk.damage > 10 ? 0.11 : 0.07;
       shake = atk.damage > 10 ? 0.16 : 0.08;
       const name = (Object.keys(ATTACKS) as AttackName[]).find((k) => ATTACKS[k] === atk);
@@ -239,13 +237,12 @@ export async function startPelea(stage: PSXStage, room: BoilerRoom, onExit: () =
     } else if (f.attack === 'vomito') {
       if (f.shots === 0) {
         f.shots = 1;
-        blip(300, 0.5, 'sine', 0.06);
+        gameSound('trago');
       }
       if (f.t >= a.startup && f.t < a.startup + a.active) {
         if (f.shots === 1) {
           f.shots = 2;
-          blip(70, 0.4, 'sawtooth', 0.14);
-          blip(55, 0.3, 'square', 0.1, 0.1);
+          gameSound('eructo');
         }
         for (let i = 0; i < 2; i++) {
           const p = puke[pukeNext++ % puke.length];
@@ -285,7 +282,7 @@ export async function startPelea(stage: PSXStage, room: BoilerRoom, onExit: () =
         if (o.owner !== s.owner && !gone.has(o) && Math.abs(o.x - s.x) < 0.3) {
           gone.add(o);
           gone.add(s);
-          blip(700, 0.06, 'square', 0.05);
+          gameSound('choque');
           break;
         }
       }
@@ -306,7 +303,7 @@ export async function startPelea(stage: PSXStage, room: BoilerRoom, onExit: () =
 
   const setDifficulty = (step: number) => {
     const d = Math.max(0, Math.min(DIFFICULTIES.length - 1, difficulty + step));
-    if (d !== difficulty) blip(1100, 0.03, 'square', 0.04);
+    if (d !== difficulty) sfx.move();
     difficulty = d;
   };
 
@@ -323,19 +320,19 @@ export async function startPelea(stage: PSXStage, room: BoilerRoom, onExit: () =
       const step = input.takeStep();
       if (step) {
         player = step < 0 ? 0 : 1;
-        blip(1320, 0.03, 'square', 0.04);
+        sfx.move();
       }
       const stepY = input.takeStepY();
       if (stepY) setDifficulty(stepY);
       if (phaseT > 0.3 && input.takeConfirm()) {
-        blip(880, 0.1);
+        sfx.select();
         newMatch();
       }
     } else if (phase === 'intro') {
       input.takeConfirm();
       if (phaseT > 2.1) {
         setPhase('fight');
-        blip(990, 0.25, 'square', 0.07);
+        gameSound('arranca', 1, 1);
       }
     } else if (phase === 'fight') {
       if (hitstop > 0) hitstop -= dt;
@@ -367,8 +364,7 @@ export async function startPelea(stage: PSXStage, room: BoilerRoom, onExit: () =
           f.slammed = false;
           shake = 0.22;
           hitstop = 0.1;
-          blip(90, 0.25, 'sawtooth', 0.16);
-          blip(50, 0.3, 'square', 0.12, 0.03);
+          gameSound('caida');
           if (f.hp <= 0 && phase === 'fight') endRound(f === a ? b : a);
         }
         if (phase === 'fight') updateShots(dt, true);
@@ -386,8 +382,7 @@ export async function startPelea(stage: PSXStage, room: BoilerRoom, onExit: () =
         if (champ) {
           playerWon = champ === me;
           setPhase('end');
-          if (playerWon) [660, 880, 1100, 1320].forEach((f, i) => blip(f, 0.14, 'square', 0.06, i * 0.12));
-          else blip(98, 1, 'sawtooth', 0.08);
+          gameSound(playerWon ? 'gana' : 'pierde', 1, 1);
         } else {
           round++;
           startRound();
@@ -459,7 +454,7 @@ export async function startPelea(stage: PSXStage, room: BoilerRoom, onExit: () =
     if ('difficulty' in hit) setDifficulty(hit.difficulty);
     else if ('player' in hit) player = hit.player;
     else if (phaseT > 0.3) {
-      blip(880, 0.1);
+      sfx.select();
       newMatch();
     }
   });

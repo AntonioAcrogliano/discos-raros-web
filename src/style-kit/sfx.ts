@@ -1,5 +1,9 @@
+import { SONIDOS } from './sonidos';
+
 /**
- * Sonidos de menú tipo Play, sintetizados con WebAudio (sin archivos).
+ * Los sonidos del sitio. Los de menú y los de los juegos son propios (los fabrica
+ * scripts/sonidos.py) y viajan en dos archivos: menu.wav, que se pide al cargar, y juegos.wav,
+ * recién al abrir un juego. La calle y el festejo de la pista se sintetizan acá con WebAudio.
  * Los navegadores no dejan sonar nada hasta el primer click: unlockAudio() se llama en PRESS START.
  */
 
@@ -9,6 +13,7 @@ export function unlockAudio() {
   try {
     actx ??= new AudioContext();
     if (actx.state === 'suspended') void actx.resume();
+    void loadSounds('menu');
   } catch {
     /* sin audio */
   }
@@ -306,23 +311,71 @@ export const street = {
   },
 };
 
-export function blip(freq: number, dur = 0.05, type: OscillatorType = 'square', vol = 0.05, delay = 0) {
-  if (!actx) return;
-  try {
-    const t = actx.currentTime + delay;
-    const o = actx.createOscillator();
-    const g = actx.createGain();
-    o.type = type;
-    o.frequency.setValueAtTime(freq, t);
-    g.gain.setValueAtTime(vol, t);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g).connect(actx.destination);
-    o.start(t);
-    o.stop(t + dur + 0.02);
-  } catch {
-    /* sin audio */
-  }
+type Pack = keyof typeof SONIDOS;
+export type GameSound = keyof (typeof SONIDOS)['juegos'];
+type Sound = keyof (typeof SONIDOS)['menu'] | GameSound;
+
+const files: Partial<Record<Pack, Promise<ArrayBuffer>>> = {};
+const packs: Partial<Record<Pack, Promise<AudioBuffer | null>>> = {};
+const ready: Partial<Record<Pack, AudioBuffer>> = {};
+const VOLUME = 0.4;
+
+let bus: AudioNode | null = null;
+/** La salida de los sonidos: un tope, para que varios golpes juntos no saturen. */
+function output(ctx: AudioContext) {
+  if (bus) return bus;
+  const top = ctx.createDynamicsCompressor(), g = ctx.createGain();
+  top.threshold.value = -9;
+  top.knee.value = 3;
+  top.ratio.value = 14;
+  top.attack.value = 0.002;
+  top.release.value = 0.12;
+  // El compresor sube solo el volumen general: esto lo devuelve a su lugar.
+  g.gain.value = 0.56;
+  top.connect(g).connect(ctx.destination);
+  return (bus = top);
 }
+
+const download = (p: Pack) =>
+  (files[p] ??= fetch(`${import.meta.env.BASE_URL}sonidos/${p}.wav`).then((r) => {
+    if (!r.ok) throw new Error(`sonidos: ${r.status}`);
+    return r.arrayBuffer();
+  }));
+
+/** Baja un grupo de sonidos y, si ya se puede usar el audio, lo deja listo para sonar. */
+export function loadSounds(p: Pack): Promise<AudioBuffer | null> {
+  const ctx = actx;
+  if (!ctx) return download(p).then(() => null, () => (delete files[p], null));
+  return (packs[p] ??= download(p)
+    .then((data) => ctx.decodeAudioData(data))
+    .then((buf) => (ready[p] = buf))
+    // Si falló la bajada, la próxima se intenta de nuevo.
+    .catch(() => (delete files[p], delete packs[p], null)));
+}
+
+/** `rate` cambia el tono. Sin él, varía apenitas: dos golpes seguidos nunca suenan calcados. */
+function play(name: Sound, vol = 1, rate = 0.97 + Math.random() * 0.06) {
+  const ctx = actx;
+  if (!ctx) return;
+  const p: Pack = name in SONIDOS.menu ? 'menu' : 'juegos';
+  const [at, dur] = (SONIDOS[p] as Record<string, readonly [number, number]>)[name];
+  const go = (buf: AudioBuffer) => {
+    const src = ctx.createBufferSource(), g = ctx.createGain();
+    src.buffer = buf;
+    src.playbackRate.value = rate;
+    g.gain.value = vol * VOLUME;
+    src.connect(g).connect(output(ctx));
+    src.start(0, at, dur);
+  };
+  const buf = ready[p];
+  if (buf) return go(buf);
+  // Todavía no terminó de cargar (el primer toque): suena si llega enseguida; tarde, no.
+  const asked = performance.now();
+  void loadSounds(p).then((b) => b && performance.now() - asked < 400 && go(b));
+}
+
+/** Un sonido de los juegos. */
+export const gameSound = (name: GameSound, vol = 1, rate?: number) => play(name, vol, rate);
 
 /**
  * La pista festejando el drop: el soplido de los chorros de humo, el "aaah" de la gente (ruido
@@ -380,18 +433,23 @@ function cheer(vol = 0.5) {
 export const sfx = {
   /** La pista festeja el drop (el volumen acompaña al del set). */
   cheer,
-  /** Mover el cursor del menú. */
-  move: () => blip(1320, 0.03, 'square', 0.03),
-  /** Elegir una opción. */
-  select: () => blip(880, 0.08),
-  /** Volver / cancelar. */
-  back: () => blip(440, 0.08),
-  /** No se puede. */
-  error: () => blip(220, 0.12, 'sawtooth', 0.04),
-  /** PRESS START: arpegio que sube. */
-  start: () => {
-    blip(660, 0.08);
-    blip(990, 0.08, 'square', 0.05, 0.08);
-    blip(1320, 0.2, 'square', 0.05, 0.16);
-  },
+  /** Mover el cursor del menú: la púa que salta. */
+  move: () => play((['pua1', 'pua2', 'pua3'] as const)[Math.floor(Math.random() * 3)]),
+  /** Elegir una opción: un golpe de acorde. */
+  select: () => play('elegir'),
+  /** Volver / cancelar: un scratch cortito para atrás. */
+  back: () => play('volver'),
+  /** Se abre y se cierra una ventana. */
+  open: () => play('abrir'),
+  close: () => play('cerrar'),
+  /** No se puede: cencerro. `step` lo sube por la escala (para una tanda de errores). */
+  error: (step = 0) => play('error', 1, 2 ** ([0, 3, 5, 7, 10][step % 5] / 12 + Math.floor(step / 5))),
+  /** PRESS START, entrar, guardar: scratch y acordes. */
+  start: () => play('entrar'),
+  /** La compu del escritorio se apaga (el disco se frena) y se prende. */
+  off: () => play('apagar', 1, 1),
+  on: () => play('prender', 1, 1),
 };
+
+// Los de menú se van bajando de entrada, así el primer toque ya suena.
+void loadSounds('menu');

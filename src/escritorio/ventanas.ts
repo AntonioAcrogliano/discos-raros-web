@@ -76,8 +76,9 @@ function cerrar(a: Abierta) {
 }
 
 function crear(p: Programa, resto: string): Abierta {
+  sfx.open();
   const txt = h('span', { className: 'txt' }, p.titulo);
-  const mini = (cls: string, label: string, run: () => void) => h('button', { type: 'button', className: `ctl ${cls}`, 'aria-label': label, onclick: () => { sfx.back(); run(); } });
+  const mini = (cls: string, label: string, run: () => void) => h('button', { type: 'button', className: `ctl ${cls}`, 'aria-label': label, onclick: () => { (cls === 'x' ? sfx.close : sfx.back)(); run(); } });
   const barra = h('header', { className: 'barra' }, img(p.icono), txt,
     mini('min', 'Minimizar', () => minimizar(a)), mini('max', 'Maximizar', () => marco.classList.toggle('grande')), mini('x', 'Cerrar', () => cerrar(a)));
   const cuerpo = h('div', { className: `cuerpo p-${p.id}` });

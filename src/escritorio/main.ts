@@ -1,7 +1,7 @@
 import { CHAT_MAX, type SetInfo } from '../../shared/look';
 import { chat } from '../chat';
 import { REDES } from '../redes';
-import { blip, sfx, unlockAudio } from '../style-kit/sfx';
+import { sfx, unlockAudio } from '../style-kit/sfx';
 import { alCambiar, datos, pista, sets } from './datos';
 import './escritorio.css';
 import { FOTOS } from './fotos';
@@ -19,7 +19,7 @@ const vieja = /^#\/(pelea|futbol|compartir)$/.exec(location.hash);
 if (vieja) location.replace(`/boliche.html${vieja[1] === 'compartir' ? '' : '?directo'}${location.hash}`);
 
 const aBoliche = (extra = '') => {
-  sfx.start();
+  sfx.open();
   document.documentElement.classList.add('saliendo');
   setTimeout(() => location.assign(`/boliche.html${extra}`), 420);
 };
@@ -151,7 +151,7 @@ function noTocar() {
   const tanda = Math.min(12, 1 + toques * 3), x0 = Math.random() * 0.4, y0 = 0.08 + Math.random() * 0.2;
   toques++;
   for (let i = 0; i < tanda; i++) setTimeout(() => {
-    blip(220, 0.12, 'sawtooth', 0.04);
+    sfx.error(i);
     const cerrar = (e: Event) => { e.stopPropagation(); toques > 4 ? (errores.replaceChildren(), (toques = 0)) : v.remove(); };
     const v = h('div', { className: 'error', role: 'alertdialog', 'aria-label': 'Error' }, h('header', { className: 'barra' }, h('span', { className: 'txt' }, 'discosraros.exe'), h('button', { type: 'button', className: 'ctl x', 'aria-label': 'Cerrar', onclick: cerrar })),
       h('p', {}, h('i'), QUEJAS[(toques - 1 + i) % QUEJAS.length]), h('div', {}, h('button', { type: 'button', className: 'xp', onclick: cerrar }, 'Aceptar'), h('button', { type: 'button', className: 'xp', onclick: noTocar }, 'Subir volumen')));
@@ -162,16 +162,16 @@ function noTocar() {
 }
 
 // --- El escritorio --------------------------------------------------------------------------------
-const icono = (n: string, dibujo: string, run: () => void) => h('button', { type: 'button', className: 'icono', onclick: () => { sfx.select(); run(); } }, img(dibujo), h('span', {}, n));
+const icono = (n: string, dibujo: string, run: () => void) => h('button', { type: 'button', className: 'icono', onclick: run }, img(dibujo), h('span', {}, n));
 const cuantos = h('small');
 const boliche = h('button', { type: 'button', className: 'boliche', onclick: () => aBoliche() }, img('local', { alt: '' }), h('span', {}, 'BOLICHE.EXE', cuantos));
-const duo = h('button', { type: 'button', className: 'duo', 'aria-label': 'Quiénes son Discos y Raros', onclick: () => { sfx.select(); ir('info'); } }, h('i', { className: 'baila d' }), h('i', { className: 'baila r' }));
+const duo = h('button', { type: 'button', className: 'duo', 'aria-label': 'Quiénes son Discos y Raros', onclick: () => ir('info') }, h('i', { className: 'baila d' }), h('i', { className: 'baila r' }));
 
 const menu = h('nav', { className: 'menu', hidden: true });
 const quien = h('button', { type: 'button', className: 'quien-menu', onclick: () => ir(datos.mine ? `raro/${datos.mine.id}` : 'crear') });
-const apagado = h('button', { type: 'button', className: 'apagado', 'aria-label': 'Prender', hidden: true, onclick: () => { sfx.start(); apagado.hidden = true; } }, 'Tocá para prender');
-menu.append(quien, h('div', { className: 'menu-lista' }, h('button', { type: 'button', className: 'destacado', onclick: () => aBoliche() }, img('boliche'), 'Boliche'), ...PROGRAMAS.slice(0, 7).map((x) => h('button', { type: 'button', onclick: () => { sfx.select(); ir(x.id); } }, img(x.icono), x.titulo))),
-  h('footer', {}, ...REDES.map((r) => externo(r.href, r.cls, r.name.charAt(0) + r.name.slice(1).toLowerCase())), h('button', { type: 'button', onclick: () => { sfx.back(); apagado.hidden = false; } }, 'Apagar')));
+const apagado = h('button', { type: 'button', className: 'apagado', 'aria-label': 'Prender', hidden: true, onclick: () => { sfx.on(); apagado.hidden = true; } }, 'Tocá para prender');
+menu.append(quien, h('div', { className: 'menu-lista' }, h('button', { type: 'button', className: 'destacado', onclick: () => aBoliche() }, img('boliche'), 'Boliche'), ...PROGRAMAS.slice(0, 7).map((x) => h('button', { type: 'button', onclick: () => ir(x.id) }, img(x.icono), x.titulo))),
+  h('footer', {}, ...REDES.map((r) => externo(r.href, r.cls, r.name.charAt(0) + r.name.slice(1).toLowerCase())), h('button', { type: 'button', onclick: () => { sfx.off(); apagado.hidden = false; } }, 'Apagar')));
 const inicio = h('button', { type: 'button', className: 'inicio', 'aria-expanded': 'false', onclick: () => { sfx.select(); abrirMenu(Boolean(menu.hidden)); } }, h('img', { src: '/escritorio/chat.webp', alt: '' }), 'Inicio');
 const abrirMenu = (si: boolean) => {
   menu.hidden = !si;

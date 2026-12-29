@@ -58,6 +58,8 @@ Redes: YouTube @discosraros · Instagram @discosraros.arg · Kick discosRaros.
 - El set favorito del perfil va adentro de la columna `look`, como `tema` (igual que `frase`). Si el pedido no lo trae, el servidor deja el que había.
 - Los dibujos del escritorio (`public/escritorio/`) salen de Blender con `scripts/blender/escritorio.py` (`blender -b --factory-startup --python scripts/blender/escritorio.py -- <salida> public/brand/logo-dr.png sets,fotos,local,fondo,fondoV…`). `baile-d/r.webp` son tiras de 16 cuadros de los modelos nuevos.
 
+- **Sonidos** (`src/style-kit/sfx.ts`): nada de pitidos sueltos. Los de menú (`sfx.…`) y los de los juegos (`gameSound('…')`) son propios, de DJ (púa, scratch, acordes de rave, freno de bandeja) y los fabrica `python scripts/sonidos.py`, que deja `public/sonidos/menu.wav`, `juegos.wav` y el índice `src/style-kit/sonidos.ts`. Para sumar uno: se agrega en el script y se corre. Los de juegos se bajan recién al abrir un juego. La calle y el festejo del drop se siguen sintetizando en el momento.
+
 - `npm run dev` → http://localhost:5180 (el 5173 es del visor de PCX). `npm run build` chequea tipos y compila.
 - `src/style-kit/`: paleta, material PSX, post-procesado, texturas, títulos, sonidos y `PSXStage` (renderer + post + capa de textos + loop). Todas las escenas pasan por ahí.
 - `src/scenes/boiler/`: club, pista instanciada (`crowd.ts`: una malla instanciada por prenda/accesorio), pasos de baile (`dances.ts`: funciones del beat, sin animaciones guardadas), DJs, tele de YouTube.

@@ -8,7 +8,7 @@ import type { BoilerRoom } from '../scenes/boiler';
 import { PATIO } from '../scenes/boiler/afuera';
 import { DISCOS_COLORS, RAROS_COLORS } from '../scenes/boiler/djs';
 import { isTouch } from '../ui/dom';
-import { DR, DR_CYCLE, type PSXMaterial, type PSXStage, blip, box, fitSize, makeCanvas, makeCheckerTexture, makePSXMaterial, makeRecordTexture, outlined, titleUnit, toPSXTexture } from '../style-kit';
+import { DR, DR_CYCLE, type PSXMaterial, type PSXStage, box, fitSize, gameSound, loadSounds, makeCanvas, makeCheckerTexture, makePSXMaterial, makeRecordTexture, outlined, sfx, titleUnit, toPSXTexture } from '../style-kit';
 import { BALL_R, type Controls, FIELD, KICK_SECONDS, MATCH_SECONDS, NO_CONTROLS, SOCCER_DIFFICULTIES, SoccerCpu, kickoff, newBall, newPlayer, simulate } from './game';
 
 /**
@@ -144,6 +144,7 @@ export interface Futbol {
 }
 
 export async function startFutbol(stage: PSXStage, room: BoilerRoom, onExit: () => void): Promise<Futbol> {
+  void loadSounds('juegos');
   const rigs = await Promise.all([loadRig('discos.glb', DISCOS_COLORS), loadRig('raros.glb', RAROS_COLORS)]);
   const players = [newPlayer('DISCOS', 1), newPlayer('RAROS', -1)];
   const ball = newBall();
@@ -229,7 +230,7 @@ export async function startFutbol(stage: PSXStage, room: BoilerRoom, onExit: () 
 
   const setDifficulty = (step: number) => {
     const d = Math.max(0, Math.min(SOCCER_DIFFICULTIES.length - 1, difficulty + step));
-    if (d !== difficulty) blip(1100, 0.03, 'square', 0.04);
+    if (d !== difficulty) sfx.move();
     difficulty = d;
   };
   const setPhase = (p: Phase) => {
@@ -250,7 +251,7 @@ export async function startFutbol(stage: PSXStage, room: BoilerRoom, onExit: () 
     played = 0;
     kickoff(players, ball);
     setPhase('ready');
-    blip(440, 0.12);
+    gameSound('campana');
   };
   kickoff(players, ball);
 
@@ -267,29 +268,28 @@ export async function startFutbol(stage: PSXStage, room: BoilerRoom, onExit: () 
       if (input.took('ArrowUp', 'KeyW')) setDifficulty(-1);
       if (input.took('ArrowDown', 'KeyS')) setDifficulty(1);
       if (phaseT > 0.3 && input.took('Enter', 'KeyJ', 'Space', 'PadA')) {
-        blip(880, 0.1);
+        sfx.select();
         newMatch();
       }
     } else if (phase === 'ready') {
       if (phaseT > 1.4) {
         setPhase('play');
-        blip(990, 0.25, 'square', 0.07);
+        gameSound('silbato');
       }
     } else if (phase === 'play') {
       const controls = players.map((p, i) => (i === me ? input.controls() : cpu.think(dt, p, ball, players[1 - i])));
       const ev = simulate(players, ball, controls, dt);
-      if (ev.kick) blip(240, 0.07, 'square', 0.1);
-      else if (ev.header) blip(330, 0.08, 'square', 0.1);
-      else if (ev.bounce > 3) blip(160 + ev.bounce * 8, 0.04, 'square', Math.min(0.08, ev.bounce * 0.008));
+      if (ev.kick) gameSound('patada');
+      else if (ev.header) gameSound('cabezazo');
+      else if (ev.bounce > 3) gameSound('pique', Math.min(0.8, (ev.bounce - 2) * 0.07));
       if (ev.header) say('CABEZAZO!', DR.verdeClaro);
       if (ev.special) {
         say('TIRO VINILO!', DR.rojo);
-        blip(900, 0.25, 'sawtooth', 0.09);
-        blip(1400, 0.2, 'square', 0.06, 0.05);
+        gameSound('tiro');
       }
       if (ev.knock) {
         say('LO VOLTEO!', DR.amarillo);
-        blip(110, 0.25, 'sawtooth', 0.14);
+        gameSound('golpeFuerte');
         shake = 0.2;
       }
       const before = clock;
@@ -300,17 +300,17 @@ export async function startFutbol(stage: PSXStage, room: BoilerRoom, onExit: () 
         players[ev.goal].score++;
         lastScorer = ev.goal;
         shake = 0.25;
-        [523, 659, 784, 1046].forEach((f, i) => blip(f, 0.14, 'square', 0.07, i * 0.09));
+        gameSound('gol', 1, 1);
         setPhase('goal');
       } else if (clock <= 0 && !golden) {
         if (players[0].score !== players[1].score) {
-          blip(220, 0.6, 'sawtooth', 0.08);
+          gameSound('final', 1, 1);
           setPhase('end');
         } else {
           // Empate: sigue hasta que alguien la meta.
           golden = true;
           say('GOL DE ORO!', DR.amarillo);
-          blip(660, 0.3, 'square', 0.07);
+          gameSound('arranca', 1, 1);
         }
       }
     } else if (phase === 'goal') {
@@ -413,7 +413,7 @@ export async function startFutbol(stage: PSXStage, room: BoilerRoom, onExit: () 
     if ('difficulty' in hit) setDifficulty(hit.difficulty);
     else if ('player' in hit) me = hit.player;
     else if (phaseT > 0.3) {
-      blip(880, 0.1);
+      sfx.select();
       newMatch();
     }
   });
