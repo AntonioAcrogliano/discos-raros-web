@@ -324,6 +324,8 @@ export function createBoilerRoom(stage: PSXStage): BoilerRoom {
 
   // --- Cámara ----------------------------------------------------------------------------
   let mode: BoilerMode = 'afuera';
+  /** Cuántos cuadros más se dibuja el salón de entrada, aunque no se vea (ver `adentro`). */
+  let precarga = 20;
   let view: LookView = 'todo';
   const camPos = new THREE.Vector3(0, 2.2, 6.7);
   const camTarget = new THREE.Vector3(0, 1.75, 0.4);
@@ -387,10 +389,18 @@ export function createBoilerRoom(stage: PSXStage): BoilerRoom {
     relight(Math.min(1, dt * 12));
     if (mode === 'pista') crowd.wander(dt, energy);
     crowd.hype = music && mode === 'pista' ? music.drop : 0;
-    crowd.update(beats, energy, t);
-    barra.update(t * 1.3, 1, t);
+    // Con la puerta cerrada, o en el patio, el salón no se ve: no se dibuja. (Los primeros cuadros sí,
+    // para que quede todo subido a la placa y no tropiece justo cuando se abre la puerta.)
+    const adentro = mode === 'pista' || mode === 'creador' || (mode === 'afuera' && (entering >= 0 || precarga > 0));
+    if (club.listo() && precarga > 0) precarga--;
+    club.group.visible = crowd.group.visible = barra.group.visible = adentro;
+    djGroup.visible = adentro && mode !== 'creador';
+    if (adentro) {
+      crowd.update(beats, energy, t);
+      barra.update(t * 1.3, 1, t);
+    }
     // El sótano se ve recién desde el fondo (el pasillo, la escalera, adentro): desde el salón lo tapan las paredes.
-    sotano.group.visible = stage.camera.position.z < CLUB.backZ + 1.5;
+    sotano.group.visible = adentro && stage.camera.position.z < CLUB.backZ + 1.5;
     // El pasillo y el baño se ven por la puerta del fondo, a la izquierda de la tele.
     club.atras.visible = stage.camera.position.x < 9;
     if (sotano.group.visible) sotano.update(beats, energy, t);
@@ -802,7 +812,6 @@ export function createBoilerRoom(stage: PSXStage): BoilerRoom {
       mode = m;
       club.booth.visible = m !== 'creador';
       club.fx.visible = m !== 'creador';
-      djGroup.visible = m === 'pista' || m === 'afuera';
       tele.interactive = m === 'pista';
       afuera.group.visible = m === 'afuera';
       // Los juegos ('pelea') se juegan en el patio.

@@ -121,6 +121,8 @@ export interface Club {
   sotano: THREE.Group;
   /** La luz del boliche: la violeta de siempre, que late un poco con el bombo. La aplica el boiler. */
   light: { ambient: THREE.Color; key: THREE.Color; fog: THREE.Color };
+  /** ¿Ya bajó el modelo de Blender? (mientras tanto se ve una obra gruesa) */
+  listo(): boolean;
   /**
    * @param beats tiempo de baile en beats · @param energy 0–1 · @param t segundos
    * @param music lo que suena de verdad, si el set está analizado (luces.ts): ahí el bombo y los platillos salen de la música.
@@ -652,8 +654,10 @@ const off = Math.sin(t * 0.37 + seed) > 0.985 && Math.sin(t * 31 + seed) > 0;
   const pumping: THREE.Object3D[] = [];
   updaters.push(() => pumping.forEach((s) => s.scale.setScalar(1 + kick * 0.06)));
 
+  let cargado = false;
   void cargarModelo('club')
     .then((m) => {
+      cargado = true;
       group.remove(gruesa);
       group.add(m.zona('salon'), neon(m, 'neonBarra', DR.rosa, 4.2, 2.2, 1.3), neon(m, 'neonBanos', '#20e080', 3.6, 1.9, 4.1));
       atras.add(m.zona('atras'));
@@ -683,6 +687,7 @@ const off = Math.sin(t * 0.37 + seed) > 0.985 && Math.sin(t * 31 + seed) > 0;
     atras,
     sotano,
     light,
+    listo: () => cargado,
     update(beats, energy, t, m = null) {
       music = m;
       for (const u of updaters) u(beats, energy, t);
