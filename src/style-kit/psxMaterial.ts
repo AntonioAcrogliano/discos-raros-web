@@ -26,6 +26,7 @@ export const psxUniforms = {
 };
 
 const VERTEX = /* glsl */ `
+#include <skinning_pars_vertex>
 uniform vec2 uResolution;
 uniform float uSnap;
 uniform float uJitter;
@@ -57,7 +58,15 @@ void main() {
     vTint = instanceColor;
   #endif
 
-  vec4 worldPos = model * vec4(position, 1.0);
+  vec3 local = position, objectNormal = normal;
+  // Los cuerpos de una sola malla (Discos y Raros) se doblan con sus huesos.
+  #ifdef USE_SKINNING
+    #include <skinbase_vertex>
+    mat4 skin = bindMatrixInverse * (skinWeight.x * boneMatX + skinWeight.y * boneMatY + skinWeight.z * boneMatZ + skinWeight.w * boneMatW) * bindMatrix;
+    local = (skin * vec4(local, 1.0)).xyz;
+    objectNormal = mat3(skin) * objectNormal;
+  #endif
+  vec4 worldPos = model * vec4(local, 1.0);
   vWorldPos = worldPos.xyz;
   vec4 mvPos = viewMatrix * worldPos;
   vFogDepth = -mvPos.z;
@@ -82,7 +91,7 @@ void main() {
   vAffine = vec3(uv * clip.w, clip.w);
 
   // Gouraud: iluminación por vértice (una direccional + ambiente).
-  vec3 n = normalize(mat3(model) * normal);
+  vec3 n = normalize(mat3(model) * objectNormal);
   float d = max(dot(n, normalize(uLightDir)), 0.0);
   vLight = mix(vec3(1.0), uAmbient + uLightColor * d, uLit);
 }
