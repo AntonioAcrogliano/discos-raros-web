@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { LOOK, type Look } from '../../../shared/look';
 import { make3DGlassesTexture, makeCanvas, makeFaceTexture, makeHeartGlassesTexture, makePSXMaterial, makePrintTexture, PRINT_AROUND, toPSXTexture } from '../../style-kit';
 import {
-  ACC_COLOR, ACC_GEOS, ALAS_ANGEL, BOLA, BOTH_HANDS, CABEZONES, CELU, type Cel, type Corte, type Estampado, FORE, G, GLASSES_COLOR, GLASSES_GEOS,
+  ACC_COLOR, ACC_GEOS, AFRO, ALAS_ANGEL, BOLA, BOTH_HANDS, CABEZONES, CELU, type Cel, type Corte, type Estampado, FORE, G, GLASSES_COLOR, GLASSES_GEOS,
   HAIR_GEOS, HAND_COLOR, HAND_GEOS, HAND_Y, HIP_Y, K, MOUTH_GEOS, NECK_Y, OVER_COLOR, OVER_GEOS, P, PLATFORM, PUCHO, R, SHIN, SHOE, T0, T1, T2, T3,
   TELE, THIGH, UPPER, W, Y, bx, hairIndex, headGeo, merge, pair, tint, tubo, turned,
 } from './piezas';
@@ -149,6 +149,11 @@ PIEZAS.cara = () => {
   const g = headGeo(), n = g.attributes.position.count;
   return g.setAttribute('tela', new THREE.Float32BufferAttribute(Array.from({ length: n * 4 }, (_, i) => (i % 4 === 3 ? 0.25 : 1)), 4));
 };
+// Las mismas piezas corridas, para cuando lo de abajo abulta: en la punta del afro, asomando de una prenda larga, arriba del inflable.
+[4, 5, 8, 9, 11].forEach((i) => (PIEZAS[`acc${i}afro`] = () => ACC_GEOS[i]!.clone().scale(1.3, 1, 1.3).translate(0, 0.25, 0)));
+PIEZAS.tutuBajo = (e) => PIEZAS.tutu(e).clone().translate(0, -0.17, 0);
+PIEZAS.tutuLargo = (e) => PIEZAS.tutu(e).clone().translate(0, -0.33, 0);
+PIEZAS.encima1gorda = () => OVER_GEOS[1]!.clone().translate(0, 0, 0.09);
 const hay = (k: string) => k in PIEZAS;
 
 /** Desde qué casillero de la lámina van las caras (antes, las estampas; el 0 queda vacío). */
@@ -260,7 +265,7 @@ export function vestir(l: Look): Prenda[] {
   // --- Abajo
   const b = l.abajo, bota = l.calzado === BOTAS;
   if (b === POLLERA) pon('torso', 'pollera', pantalon, tela);
-  else if (b === TUTU) pon('torso', 'tutu', pantalon);
+  else if (b === TUTU) pon('torso', a === REMERON || a === PELUCHE ? 'tutuBajo' : a === VESTIDO || a === PILOTO ? 'tutuLargo' : 'tutu', pantalon);
   else pon('torso', 'cadera', pantalon, tela);
   if (b === JARDINERO) pon('torso', 'pechera', pantalon, tela);
   else if ((enCuero || a === MUSCULOSA || a === TOP || a === RED) && b !== POLLERA && b !== TUTU && b !== CALZAS && b !== POLAINAS) pon('torso', 'cinturon', pantalon);
@@ -298,12 +303,13 @@ export function vestir(l: Look): Prenda[] {
   if (!cabezon) pon('cabeza', 'cara', piel, CARAS + l.cara);
   const pelo = hairIndex(l);
   if (pelo >= 0) pon('cabeza', 'pelo' + pelo, LOOK.peloColor[l.peloColor]);
-  pon('cabeza', 'acc' + l.accesorio, l.accesorio === OREJAS_ELFA ? piel : (ACC_COLOR[l.accesorio] ?? neon));
+  const acc = 'acc' + l.accesorio;
+  pon('cabeza', pelo === AFRO && hay(acc + 'afro') ? acc + 'afro' : acc, l.accesorio === OREJAS_ELFA ? piel : (ACC_COLOR[l.accesorio] ?? neon));
   if (!cabezon) {
     pon('cabeza', 'ant' + l.anteojos, GLASSES_COLOR[l.anteojos] ?? neon);
     pon('cabeza', 'boca' + l.boca, neon);
   }
-  pon('torso', 'encima' + l.encima, l.encima === ALAS_ANGEL ? LOOK.alas[l.alas] : (OVER_COLOR[l.encima] ?? neon));
+  pon('torso', l.encima === 1 && (a === INFLABLE || a === PELUCHE) ? 'encima1gorda' : 'encima' + l.encima, l.encima === ALAS_ANGEL ? LOOK.alas[l.alas] : (OVER_COLOR[l.encima] ?? neon));
   // Lo de la mano va siempre último: se esconde mientras fuma o toma.
   pon(BOTH_HANDS.has(l.mano) ? 'antebrazo' : 'mano', 'mano' + l.mano, HAND_COLOR[l.mano] ?? neon);
   return out;
