@@ -22,6 +22,8 @@ export class Estudio {
   private reloj = 0;
   vista: Vista = 'todo';
   giro = 0;
+  /** Más lejos que lo normal, para que en las fotitos entren los altos con gorro. */
+  aire = 1;
 
   constructor(private w: number, private h: number) {
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: false, alpha: true, premultipliedAlpha: false, preserveDrawingBuffer: true });
@@ -46,7 +48,7 @@ export class Estudio {
   dibujar(beats: number, suave = false) {
     const [y, d] = VISTAS[this.vista], s = this.crowd.scaleOf(0), k = suave ? 0.14 : 1;
     this.mira += (y * s - this.mira) * k;
-    this.lejos += (d * Math.max(1, s) - this.lejos) * k;
+    this.lejos += (d * this.aire * Math.max(1, s) - this.lejos) * k;
     this.camera.position.set(0, this.mira, this.lejos);
     this.camera.lookAt(0, this.mira, 0);
     this.crowd.spin = this.giro;
@@ -98,6 +100,7 @@ export function foto(look: Look, a: HTMLCanvasElement) {
     if (x.a.isConnected) {
       fotos ??= new Estudio(120, 150);
       fotos.giro = 0.3;
+      fotos.aire = 1.13;
       fotos.poner(x.look);
       fotos.dibujar(2.5);
       x.a.width = 120;
@@ -119,6 +122,7 @@ export function tira(look: Look, a: HTMLCanvasElement, n: number): Promise<void>
     const tanda = () => {
       fotos ??= new Estudio(120, 150);
       fotos.giro = 0.3;
+      fotos.aire = 1;
       fotos.poner(look);
       for (let k = 0; k < 3 && i < n; k++, i++) {
         fotos.dibujar((i / n) * 4);

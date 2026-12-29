@@ -23,7 +23,7 @@ interface Suelto {
 }
 
 export async function soltarRaros(fondo: HTMLElement, boliche: HTMLElement) {
-  await pista;
+  await pista();
   await new Promise<void>((r) => ('requestIdleCallback' in window ? requestIdleCallback(() => r(), { timeout: 4000 }) : setTimeout(r, 2000)));
   if (!datos.raros.length) return;
   const { tira } = await import('./estudio');

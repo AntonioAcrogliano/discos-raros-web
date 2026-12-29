@@ -22,7 +22,7 @@ const seen = new Set<string>();
 const listeners = new Set<() => void>();
 let onArrive: ((list: ChatMsg[]) => void) | null = null;
 let ring: (() => void) | null = null;
-let started = false, live = false, open = false, loaded = false;
+let started = false, live = false, open = false, loaded = false, failed = false;
 let online = 0;
 
 const notify = () => listeners.forEach((f) => f());
@@ -52,7 +52,9 @@ function refresh(): Promise<void> {
   busy = (async () => {
     try {
       add(await fetchChat(messages[messages.length - 1]?.at), loaded);
+      failed = false;
     } catch {
+      failed = true;
       /* sin conexión: ya se va a volver a intentar */
     }
     loaded = true;
@@ -114,6 +116,10 @@ export const chat = {
   /** Ya llegó la primera tanda (para no decir "no escribió nadie" mientras carga). */
   get loaded() {
     return loaded;
+  },
+  /** No se pudo traer (sin conexión). */
+  get failed() {
+    return failed;
   },
   /** Cuántos hay conectados ahora (0 = no se sabe: sin canal en vivo). */
   get online() {

@@ -5,7 +5,7 @@ import { makeFaceTexture, makePrintTexture, sfx } from '../style-kit';
 import { mountTurnstile } from '../turnstile';
 import { datos, guardado, minus, pista } from './datos';
 import { Estudio, type Vista, foto } from './estudio';
-import { h } from './ventanas';
+import { h, noAnda } from './ventanas';
 
 /** El mismo borrador que usa el creador del boliche: lo que se arma en un lado sigue en el otro. */
 const BORRADOR = 'dr-raro';
@@ -13,10 +13,16 @@ const BORRADOR = 'dr-raro';
 /** Armar tu raro: él bailando de un lado y las opciones del otro (en el celu, arriba y abajo). */
 export function abrirCrear(cuerpo: HTMLElement, aBoliche: () => void): () => void {
   let cortar = () => {}, cerrado = false;
-  cuerpo.append(h('p', { className: 'cargando' }, 'Cargando...'));
-  void pista.then(() => {
-    if (!cerrado) cortar = armar(cuerpo, aBoliche);
-  });
+  const probar = () => {
+    cuerpo.replaceChildren(h('p', { className: 'cargando' }, 'Cargando...'));
+    void pista().then(() => {
+      if (cerrado) return;
+      // Sin saber si ya tiene raro no se arma otro: al guardarlo le pisaría el suyo.
+      if (datos.fallo && !datos.mine) cuerpo.replaceChildren(noAnda(probar));
+      else cortar = armar(cuerpo, aBoliche);
+    });
+  };
+  probar();
   return () => {
     cerrado = true;
     cortar();
@@ -136,8 +142,9 @@ function armar(cuerpo: HTMLElement, aBoliche: () => void) {
     } catch (err) {
       sfx.error();
       estado.textContent = (err as Error).message;
-      turno.reset();
     }
+    // Cada pase del control sirve una sola vez.
+    turno.reset();
     guardar.disabled = false;
   });
   cuerpo.replaceChildren(form);

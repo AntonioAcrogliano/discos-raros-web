@@ -137,7 +137,7 @@ export function montarPaint(fondo: HTMLElement) {
       h('button', { type: 'button', className: 'xp', onclick: () => { trazos.pop(); guardar(); todo(); sfx.back(); } }, 'Deshacer'),
       h('button', { type: 'button', className: 'xp', onclick: () => { trazos = []; guardar(); todo(); sfx.back(); } }, 'Borrar'),
       h('button', { type: 'button', className: 'xp', onclick: () => void foto() }, 'Foto'),
-      h('button', { type: 'button', className: 'xp fuerte', onclick: () => { sfx.close(); history.replaceState(null, '', location.pathname); segun(); } }, 'Listo')));
+      h('button', { type: 'button', className: 'xp fuerte', onclick: () => { sfx.close(); if (history.state?.dr) return history.back(); history.replaceState(null, '', location.pathname); segun(); } }, 'Listo')));
   ver();
   const segun = () => {
     const si = location.hash === '#/paint';

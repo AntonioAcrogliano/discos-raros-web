@@ -56,9 +56,9 @@ html.escritorio, html.escritorio body { margin: 0; height: 100%; overflow: hidde
 .pintando .ventanas { visibility: hidden; }
 .paint { position: fixed; z-index: 55; left: 50%; bottom: var(--abajo); width: min(100vw, 430px); transform: translateX(-50%); display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; padding: 8px; background: #ece9d8; border: 3px solid #0053ee; border-bottom: 0; border-radius: 6px 6px 0 0; box-shadow: 0 -2px 10px #0005; }
 .colores { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; }
-.colores .color { min-width: 0; width: auto; height: auto; aspect-ratio: 1; }
+.colores .color { min-width: 0; width: auto; height: 40px; }
 .pinceles { display: flex; gap: 5px; }
-.pinceles > * { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; justify-content: center; padding: 3px 4px; min-height: 38px; }
+.pinceles > * { flex: 1 1 auto; min-width: 36px; display: flex; align-items: center; justify-content: center; padding: 3px 4px; min-height: 38px; }
 .pinceles img { width: 28px; height: 28px; }
 .grosor i { width: var(--g); height: var(--g); border-radius: 50%; background: currentColor; }
 
@@ -91,15 +91,15 @@ html.escritorio, html.escritorio body { margin: 0; height: 100%; overflow: hidde
 .saliendo .boliche { transform: scale(1.5); transition: transform 0.45s ease-in; }
 
 /* --- Ventanas ------------------------------------------------------------------------- */
-.ventana { position: fixed; display: flex; flex-direction: column; background: #ece9d8; box-shadow: 3px 4px 12px #0006; animation: abre 0.12s; }
+.ventana { position: fixed; outline: none; display: flex; flex-direction: column; background: #ece9d8; box-shadow: 3px 4px 12px #0006; animation: abre 0.12s; }
 @keyframes abre { from { opacity: 0; transform: scale(0.96); } }
 .barra { flex: none; display: flex; align-items: center; gap: 5px; height: 42px; padding: 0 5px 0 9px; color: #fff; background: linear-gradient(#0997ff, #0053ee 9%, #0050ee 40%, #0066ff 88%, #0043cf); user-select: none; }
 .barra img { width: 26px; height: 26px; }
 .barra .txt { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: bold 16px 'Trebuchet MS', Tahoma, sans-serif; text-shadow: 1px 1px 1px #0f1089; }
-.ctl { position: relative; flex: none; width: 34px; height: 32px; padding: 0; background: radial-gradient(circle at 30% 25%, #7aa8f8, #2a63e0 60%, #1b49b8); border: 1px solid #fff; border-radius: 4px; }
+.ctl { position: relative; flex: none; width: 42px; height: 36px; padding: 0; background: radial-gradient(circle at 30% 25%, #7aa8f8, #2a63e0 60%, #1b49b8); border: 1px solid #fff; border-radius: 4px; }
 .ctl.x { background: radial-gradient(circle at 30% 25%, #f0a088, #dd4322 60%, #b32a10); }
 .ctl::before, .ctl::after { content: ''; position: absolute; }
-.ctl.min::before { left: 8px; bottom: 7px; width: 10px; height: 3px; background: #fff; }
+.ctl.min::before { left: 11px; bottom: 8px; width: 12px; height: 3px; background: #fff; }
 .ctl.max { display: none; }
 .ctl.max::before { inset: 5px; border: 1px solid #fff; border-top-width: 3px; }
 .ctl.x::before, .ctl.x::after { left: 50%; top: 50%; width: 17px; height: 3px; margin: -1.5px 0 0 -8.5px; background: #fff; transform: rotate(45deg); }
@@ -150,7 +150,7 @@ html.escritorio, html.escritorio body { margin: 0; height: 100%; overflow: hidde
 
 /* Tu raro */
 .escena { position: relative; display: flex; justify-content: center; background: radial-gradient(ellipse 62px 13px at 50% 91%, #0004 0 99%, #0000), linear-gradient(#5b9bea, #cfe4f7 74%, #6cbc33 74%, #4b9524); overflow: hidden; }
-.escena canvas { height: 100%; width: auto; touch-action: pan-y; cursor: grab; }
+.escena canvas { height: 100%; width: auto; max-width: 100%; object-fit: contain; object-position: bottom; touch-action: pan-y; cursor: grab; }
 .p-crear { overflow: hidden; }
 .crear { height: 100%; display: grid; grid-template: 36% auto minmax(0, 1fr) auto / minmax(0, 1fr); }
 .azar { position: absolute; right: 8px; bottom: 8px; }
@@ -186,7 +186,7 @@ html.escritorio, html.escritorio body { margin: 0; height: 100%; overflow: hidde
 .quien { padding: 14px; }
 .quien h2, .sobre h2 { margin: 0; font: bold 26px 'Trebuchet MS', Tahoma, sans-serif; color: #0046d5; overflow-wrap: anywhere; }
 .quien .frase { margin: 6px 0; font-size: 16px; font-style: italic; }
-.quien .paso { margin: 4px 0 12px; color: #666; font-size: 13px; }
+.quien .su-baile { margin: 4px 0 12px; color: #666; font-size: 13px; }
 .tema select { width: 100%; }
 .disco { width: 100%; display: flex; align-items: center; gap: 9px; padding: 5px; text-align: left; color: #b9ff9d !important; font-size: 13px !important; background: linear-gradient(#33415f, #101626); border: 1px solid #000; border-radius: 4px; }
 .disco img { width: 74px; aspect-ratio: 16 / 9; object-fit: cover; }
@@ -198,7 +198,7 @@ html.escritorio, html.escritorio body { margin: 0; height: 100%; overflow: hidde
 .gentechat { flex: none; padding: 7px 12px; color: #1b3f86; font-weight: bold; font-size: 13px; }
 .mensajes { flex: 1; min-height: 0; margin: 0 8px; padding: 6px 10px; overflow: auto; background: #fff; border: 1px solid #7f9db9; }
 .mensajes p:not(.cargando) { margin: 7px 0; overflow-wrap: anywhere; }
-.mensajes p button { display: block; padding: 0; color: #5a6b8c; font-size: 12px; background: none; border: 0; }
+.mensajes p button { display: block; min-width: 44px; padding: 10px 12px 3px 0; text-align: left; color: #5a6b8c; font-size: 12px; background: none; border: 0; }
 .mensajes .mio button { color: #c1121f; }
 .escribir { flex: none; padding: 8px; }
 .escribir > button { width: 100%; }
@@ -300,6 +300,8 @@ html.escritorio, html.escritorio body { margin: 0; height: 100%; overflow: hidde
   .barra img { width: 20px; height: 20px; }
   .barra .txt { font-size: 14px; }
   .ventana .ctl { width: 23px; height: 22px; }
+  .mensajes p button { padding: 0; }
+  .colores .color { height: 28px; }
   .ctl.max { display: block; }
   .ctl.min::before { left: 4px; bottom: 4px; width: 8px; }
   .ctl.x::before, .ctl.x::after { width: 13px; margin-left: -6.5px; }

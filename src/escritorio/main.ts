@@ -9,7 +9,7 @@ import { montarPaint } from './paint';
 import { abrirPerfil, abrirRaros } from './raros';
 import { abrirRitmos } from './ritmos';
 import { soltarRaros } from './sueltos';
-import { type Programa, arrancar, capa, h, img, ir, tareas } from './ventanas';
+import { type Programa, arrancar, capa, h, img, ir, noAnda, tareas } from './ventanas';
 
 /**
  * El escritorio: la portada del sitio, una compu de 2001 desde donde se va a todos lados.
@@ -30,6 +30,7 @@ const aBoliche = (extra = '') => {
 addEventListener('pageshow', () => document.documentElement.classList.remove('saliendo'));
 addEventListener('pointerdown', unlockAudio, { once: true });
 
+const deRed = (n: string) => (n === 'YOUTUBE' ? 'YouTube' : n.charAt(0) + n.slice(1).toLowerCase());
 const externo = (href: string, cls: string, ...hijos: (Node | string)[]) => h('a', { href, className: cls, target: '_blank', rel: 'noopener' }, ...hijos);
 
 // --- Sets -------------------------------------------------------------------------------------
@@ -66,16 +67,22 @@ function abrirSets(cuerpo: HTMLElement, _v: unknown, cual: string) {
 }
 
 // --- Fotos ------------------------------------------------------------------------------------
-function abrirFotos(cuerpo: HTMLElement) {
+/** Por dónde iba el álbum, para volver al mismo lugar. */
+let album = 0;
+// Cada foto tiene su dirección (#/fotos/3): el "atrás" del celu vuelve al álbum. Pasar de una a otra no suma pasos.
+function abrirFotos(cuerpo: HTMLElement, _v: unknown, cual: string) {
   const grilla = h('div', { className: 'album' });
   const ver = (i: number) => {
-    const f = FOTOS[(i + FOTOS.length) % FOTOS.length];
-    const otra = (d: number) => () => { sfx.move(); ver(i + d); };
+    const n = (i + FOTOS.length) % FOTOS.length, f = FOTOS[n];
+    const otra = (d: number) => () => { sfx.move(); history.replaceState(history.state, '', `#/fotos/${((n + d + FOTOS.length) % FOTOS.length) + 1}`); ver(n + d); };
     cuerpo.replaceChildren(h('div', { className: 'visor' }, h('img', { src: `/escritorio/fotos/${f.foto}.webp`, alt: f.de, onclick: otra(1) }),
-      h('div', { className: 'mando' }, h('button', { type: 'button', className: 'xp', onclick: () => cuerpo.replaceChildren(grilla) }, 'Volver'), h('span', {}, f.de), h('button', { type: 'button', className: 'xp', 'aria-label': 'Anterior', onclick: otra(-1) }, '◄'), h('button', { type: 'button', className: 'xp', 'aria-label': 'Siguiente', onclick: otra(1) }, '►'))));
+      h('div', { className: 'mando' }, h('button', { type: 'button', className: 'xp', onclick: () => (Number(history.state?.dr) > 1 ? history.back() : ir('fotos')) }, 'Volver'), h('span', {}, f.de), h('button', { type: 'button', className: 'xp', 'aria-label': 'Anterior', onclick: otra(-1) }, '◄'), h('button', { type: 'button', className: 'xp', 'aria-label': 'Siguiente', onclick: otra(1) }, '►'))));
   };
-  grilla.append(...FOTOS.map((f, i) => h('button', { type: 'button', onclick: () => { sfx.select(); ver(i); } }, h('img', { src: `/escritorio/fotos/${f.foto}-c.webp`, alt: '', loading: 'lazy' }), h('span', {}, f.de))));
+  grilla.append(...FOTOS.map((f, i) => h('button', { type: 'button', onclick: () => { sfx.select(); album = cuerpo.scrollTop; ir(`fotos/${i + 1}`); } }, h('img', { src: `/escritorio/fotos/${f.foto}-c.webp`, alt: '', loading: 'lazy' }), h('span', {}, f.de))));
+  const n = Number(cual);
+  if (n >= 1 && n <= FOTOS.length) return ver(n - 1);
   cuerpo.append(grilla);
+  cuerpo.scrollTop = album;
 }
 
 // --- Chat -------------------------------------------------------------------------------------
@@ -84,15 +91,16 @@ function abrirChat(cuerpo: HTMLElement) {
   let ultimo = '';
   const pintar = () => {
     gente.textContent = chat.online ? `${chat.online} en línea` : 'Discos Raros';
-    const m = chat.messages, fin = m[m.length - 1]?.id ?? (chat.loaded ? '-' : '');
+    const m = chat.messages, fin = m[m.length - 1]?.id ?? (chat.failed ? '!' : chat.loaded ? '-' : '');
     if (fin && fin === ultimo) return;
     const abajo = !ultimo || lista.scrollHeight - lista.scrollTop - lista.clientHeight < 40;
     ultimo = fin;
-    lista.replaceChildren(...(m.length ? m.map((x) => h('p', { className: x.raro === datos.mine?.id ? 'mio' : '' }, h('button', { type: 'button', onclick: () => ir(`raro/${x.raro}`) }, x.name), h('span', {}, x.text))) : [h('p', { className: 'cargando' }, chat.loaded ? 'Nadie escribió todavía.' : 'Cargando...')]));
+    lista.replaceChildren(...(m.length ? m.map((x) => h('p', { className: x.raro === datos.mine?.id ? 'mio' : '' }, h('button', { type: 'button', onclick: () => ir(`raro/${x.raro}`) }, x.name), h('span', {}, x.text))) : [h('p', { className: 'cargando' }, chat.failed ? 'No hay conexión.' : chat.loaded ? 'Nadie escribió todavía.' : 'Cargando...')]));
     if (abajo) lista.scrollTop = lista.scrollHeight;
   };
   const armarPie = () => {
     if (pie.querySelector('input') && datos.mine) return;
+    if (!datos.mine && (!datos.listo || datos.fallo)) return pie.replaceChildren();
     if (!datos.mine) return pie.replaceChildren(h('button', { type: 'button', className: 'xp fuerte', onclick: () => ir('crear') }, 'Armá tu raro para escribir'));
     const t = h('input', { maxLength: CHAT_MAX, placeholder: 'Mensaje', autocomplete: 'off', enterKeyHint: 'send', 'aria-label': 'Mensaje' }), b = h('button', { type: 'submit', className: 'xp fuerte' }, 'Enviar'), dice = h('small', { role: 'status' });
     const f = h('form', {}, t, b, dice);
@@ -124,22 +132,26 @@ function abrirJuegos(cuerpo: HTMLElement) {
 function abrirInfo(cuerpo: HTMLElement) {
   cuerpo.append(h('div', { className: 'duo-info' }, h('i', { className: 'baila d' }), h('i', { className: 'baila r' })),
     h('div', { className: 'sobre' }, h('h2', {}, 'Discos y Raros'), h('p', {}, 'Dos DJs. Un set nuevo por semana.'),
-      h('div', { className: 'botones' }, ...REDES.map((r) => externo(r.href, `xp ${r.cls}`, r.name.charAt(0) + r.name.slice(1).toLowerCase())), externo('https://ig.me/m/discosraros.arg', 'xp fuerte', 'Escribinos'))));
+      h('div', { className: 'botones' }, ...REDES.map((r) => externo(r.href, `xp ${r.cls}`, deRed(r.name))), externo('https://ig.me/m/discosraros.arg', 'xp fuerte', 'Escribinos'))));
 }
 
 const p = (id: string, titulo: string, icono: string, w: number, alto: number, abrir: Programa['abrir']): Programa => ({ id, titulo, icono, w, h: alto, abrir });
 const PROGRAMAS = [
-  p('sets', 'Sets', 'sets', 860, 560, abrirSets),
+  { ...p('sets', 'Sets', 'sets', 860, 560, abrirSets), queda: true },
   p('fotos', 'Fechas', 'fotos', 700, 520, abrirFotos),
   p('crear', 'Tu raro', 'raro', 780, 580, (c) => {
     let cortar = () => {}, cerrado = false;
-    void import('./crear').then((m) => { if (!cerrado) cortar = m.abrirCrear(c, aBoliche); });
+    const traer = () => {
+      c.replaceChildren(h('p', { className: 'cargando' }, 'Cargando...'));
+      import('./crear').then((m) => { if (!cerrado) cortar = m.abrirCrear(c, aBoliche); }, () => { if (!cerrado) c.replaceChildren(noAnda(traer)); });
+    };
+    traer();
     return () => { cerrado = true; cortar(); };
   }),
   p('raros', 'Raros', 'perfil', 700, 540, abrirRaros),
   p('chat', 'Chat', 'chat', 420, 520, abrirChat),
   p('juegos', 'Juegos', 'juegos', 600, 330, abrirJuegos),
-  p('ritmos', 'Ritmos', 'ritmos', 520, 420, abrirRitmos),
+  { ...p('ritmos', 'Ritmos', 'ritmos', 520, 420, abrirRitmos), queda: true },
   p('info', 'Discos Raros', 'info', 480, 420, abrirInfo),
   p('raro', 'Perfil', 'perfil', 600, 440, abrirPerfil),
 ];
@@ -178,7 +190,7 @@ const menu = h('nav', { className: 'menu', hidden: true });
 const quien = h('button', { type: 'button', className: 'quien-menu', onclick: () => ir(datos.mine ? `raro/${datos.mine.id}` : 'crear') });
 const apagado = h('button', { type: 'button', className: 'apagado', 'aria-label': 'Prender', hidden: true, onclick: () => { sfx.on(); apagado.hidden = true; } }, 'Tocá para prender');
 menu.append(quien, h('div', { className: 'menu-lista' }, h('button', { type: 'button', className: 'destacado', onclick: () => aBoliche() }, img('boliche'), 'Boliche'), ...[...VISIBLES, PAINT].map((x) => h('button', { type: 'button', onclick: () => ir(x.id) }, img(x.icono), x.titulo))),
-  h('footer', {}, ...REDES.map((r) => externo(r.href, r.cls, r.name.charAt(0) + r.name.slice(1).toLowerCase())), h('button', { type: 'button', onclick: () => { sfx.off(); apagado.hidden = false; } }, 'Apagar')));
+  h('footer', {}, ...REDES.map((r) => externo(r.href, r.cls, deRed(r.name))), h('button', { type: 'button', onclick: () => { sfx.off(); apagado.hidden = false; } }, 'Apagar')));
 const inicio = h('button', { type: 'button', className: 'inicio', 'aria-expanded': 'false', onclick: () => { sfx.select(); abrirMenu(Boolean(menu.hidden)); } }, h('img', { src: '/escritorio/chat.webp', alt: '' }), 'Inicio');
 const abrirMenu = (si: boolean) => {
   menu.hidden = !si;
@@ -191,12 +203,12 @@ reloj();
 setInterval(reloj, 5000);
 
 const saludar = () => {
-  quien.replaceChildren(img('raro'), datos.mine?.name ?? 'Armá tu raro');
+  quien.replaceChildren(img('raro'), datos.mine?.name ?? (datos.fallo ? 'Discos Raros' : 'Armá tu raro'));
   cuantos.textContent = datos.total ? `${datos.total.toLocaleString('es-AR')} raros adentro` : '';
 };
 alCambiar(saludar);
 saludar();
-void pista;
+void pista();
 
 const fondo = h('main', { className: 'fondo' }, h('h1', {}, 'Discos Raros'), boliche, duo,
     h('div', { className: 'iconos' }, ...[...VISIBLES, PAINT].map((x) => icono(x.titulo, x.icono, () => ir(x.id))), icono('No tocar', 'notocar', noTocar)));

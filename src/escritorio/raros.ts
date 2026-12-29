@@ -1,8 +1,8 @@
 import { LOOK, type Raro, type SetInfo, validLook } from '../../shared/look';
-import { fetchRaro, saveRaro } from '../api';
+import { fetchRaro, saveTema } from '../api';
 import { chat } from '../chat';
-import { alCambiar, datos, minus, sets } from './datos';
-import { type Ventana, h, ir } from './ventanas';
+import { alCambiar, datos, minus, pista, sets } from './datos';
+import { type Ventana, h, ir, noAnda } from './ventanas';
 
 const estudio = () => import('./estudio');
 const cara = (r: Raro) => {
@@ -30,7 +30,7 @@ export function abrirRaros(cuerpo: HTMLElement) {
       let f = ficha.get(clave);
       if (!f) ficha.set(clave, (f = h('button', { type: 'button', className: 'ficha', onclick: () => ir(`raro/${r.id}`) }, cara(r), h('span', {}, r.name))));
       return f;
-    }) : [h('p', { className: 'cargando' }, datos.listo ? 'Nadie.' : 'Cargando...')]));
+    }) : [datos.fallo ? noAnda(() => void pista()) : h('p', { className: 'cargando' }, datos.listo ? 'Nadie.' : 'Cargando...')]));
   };
   buscar.addEventListener('input', pintar);
   cuerpo.append(h('div', { className: 'herramientas' }, mio, buscar), grilla);
@@ -40,16 +40,20 @@ export function abrirRaros(cuerpo: HTMLElement) {
 
 /** El perfil de un raro: bailando, su frase, su tema y lo que escribió en el chat. */
 export function abrirPerfil(cuerpo: HTMLElement, v: Ventana, id: string) {
-  let cerrado = false, cortar = () => {}, dejar = () => {};
+  let cerrado = false, cortar = () => {}, dejar = () => {}, vez = 0, visto: Raro | null = null;
   cuerpo.append(h('p', { className: 'cargando' }, 'Cargando...'));
   const mostrar = (r: Raro, lista: SetInfo[]) => {
     const look = validLook(r.look);
     if (!look) return;
+    cortar();
+    dejar();
+    visto = r;
+    const esta = ++vez;
     v.titulo(r.name);
     const mio = datos.mine?.id === r.id, tema = lista.find((s) => s.id === r.tema);
     const escena = h('div', { className: 'escena' });
     void estudio().then(({ Estudio }) => {
-      if (cerrado) return;
+      if (cerrado || esta !== vez) return;
       const e = new Estudio(220, 300);
       e.poner(look);
       cortar = e.vivo();
@@ -62,8 +66,8 @@ export function abrirPerfil(cuerpo: HTMLElement, v: Ventana, id: string) {
       sel.addEventListener('change', () => {
         sel.disabled = true;
         dice.textContent = '';
-        saveRaro(r.name, look, r.phrase ?? '', undefined, sel.value)
-          .then((x) => { datos.mine = x.raro; datos.raros = datos.raros.map((y) => (y.id === x.raro.id ? x.raro : y)); dice.textContent = 'Guardado'; })
+        saveTema(sel.value)
+          .then((x) => { datos.mine = visto = x.raro; datos.raros = datos.raros.map((y) => (y.id === x.raro.id ? x.raro : y)); dice.textContent = 'Guardado'; })
           .catch((e: Error) => (dice.textContent = e.message))
           .finally(() => (sel.disabled = false));
       });
@@ -85,17 +89,22 @@ export function abrirPerfil(cuerpo: HTMLElement, v: Ventana, id: string) {
     cuerpo.replaceChildren(h('div', { className: 'perfil' }, escena, h('div', { className: 'quien' },
       h('h2', {}, r.name),
       r.phrase ? h('p', { className: 'frase' }, r.phrase) : null,
-      h('p', { className: 'paso' }, `Baila ${minus(LOOK.baile[look.baile]).toLowerCase()}`),
+      h('p', { className: 'su-baile' }, `Baila ${minus(LOOK.baile[look.baile]).toLowerCase()}`),
       suTema, muro,
       h('div', { className: 'botones' }, mio ? h('button', { type: 'button', className: 'xp', onclick: () => ir('crear') }, 'Cambiar') : null, pasar))));
   };
-  const cual = datos.raros.find((r) => r.id === id);
   chat.start();
-  Promise.all([datos.mine?.id === id ? datos.mine : (cual ?? fetchRaro(id)), sets()])
+  // Primero la pista: recién ahí se sabe si este raro es el tuyo.
+  const lista = sets();
+  pista()
+    .then(() => Promise.all([datos.mine?.id === id ? datos.mine : (datos.raros.find((r) => r.id === id) ?? fetchRaro(id)), lista]))
     .then(([r, l]) => { if (!cerrado) mostrar(r, l); })
-    .catch((e: Error) => cuerpo.replaceChildren(h('p', { className: 'cargando' }, e.message)));
+    .catch((e: Error) => { if (!cerrado) cuerpo.replaceChildren(h('p', { className: 'cargando' }, e.message)); });
+  // Si se lo cambia en la otra ventana, el perfil abierto se entera.
+  const soltar = alCambiar(() => { if (visto && datos.mine?.id === id && datos.mine !== visto) void lista.then((l) => { if (!cerrado && datos.mine) mostrar(datos.mine, l); }); });
   return () => {
     cerrado = true;
+    soltar();
     cortar();
     dejar();
   };

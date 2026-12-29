@@ -41,8 +41,11 @@ export interface PistaData {
 }
 export const fetchPista = () => api<PistaData>(`/api/raros?device=${deviceId()}`);
 
-export const saveRaro = (name: string, look: Look, phrase: string, token?: string, tema?: string) =>
-  api<{ raro: Raro; total: number }>('/api/raros', { method: 'POST', body: JSON.stringify({ device: deviceId(), name, look, phrase, token, tema }) });
+/** Cambia solo el set favorito: el resto del raro queda como esté guardado. */
+export const saveTema = (tema: string) => api<{ raro: Raro; total: number }>('/api/raros', { method: 'POST', body: JSON.stringify({ device: deviceId(), soloTema: tema }) });
+
+export const saveRaro = (name: string, look: Look, phrase: string, token?: string) =>
+  api<{ raro: Raro; total: number }>('/api/raros', { method: 'POST', body: JSON.stringify({ device: deviceId(), name, look, phrase, token }) });
 
 export const fetchRaro = (id: string) => api<{ raro: Raro }>(`/api/raros?id=${encodeURIComponent(id)}`).then((r) => r.raro);
 

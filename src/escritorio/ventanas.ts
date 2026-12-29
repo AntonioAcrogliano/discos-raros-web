@@ -11,6 +11,8 @@ export interface Programa {
   icono: string;
   w: number;
   h: number;
+  /** Ya abierta, el ícono solo la trae al frente: no la arma de nuevo (Ritmos perdería el ritmo). */
+  queda?: boolean;
   /** Arma el contenido. Lo que devuelve corre al cerrar. `resto` es lo que sigue en la dirección (#/raro/<resto>). */
   abrir(cuerpo: HTMLElement, v: Ventana, resto: string): (() => void) | void;
 }
@@ -24,6 +26,8 @@ interface Abierta extends Ventana {
   boton: HTMLElement;
   resto: string;
   fin: (() => void) | void;
+  /** Lo que se tocó para abrirla: al cerrarla el foco vuelve ahí. */
+  desde: HTMLElement | null;
 }
 
 export function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, unknown> = {}, ...hijos: (Node | string | null)[]): HTMLElementTagNameMap[K] {
@@ -47,9 +51,15 @@ export const esCelu = () => window.matchMedia('(max-width: 700px), (max-height: 
 const ruta = () => location.hash.replace(/^#\/?/, '');
 /** Abre un programa (o lo trae al frente). */
 export const ir = (r: string) => {
-  if (ruta() === r) atender();
-  else location.hash = `#/${r}`;
+  if (ruta() === r) return atender();
+  // Cuántos pasos hay para atrás adentro del escritorio: al cerrar con la X se vuelve por ahí.
+  const n = Number(history.state?.dr ?? 0) + 1;
+  location.hash = `#/${r}`;
+  history.replaceState({ dr: n }, '');
 };
+/** Un cartel de que algo no cargó, con cómo probar de nuevo. */
+export const noAnda = (otra: () => void) => h('div', { className: 'cargando' }, h('p', {}, 'No hay conexión.'), h('button', { type: 'button', className: 'xp', onclick: otra }, 'Reintentar'));
+let volviendo = false;
 
 function traer(a: Abierta) {
   a.marco.hidden = false;
@@ -60,7 +70,12 @@ function traer(a: Abierta) {
   }
 }
 function limpiarRuta() {
-  if (ruta()) history.replaceState(null, '', location.pathname);
+  if (!ruta()) return;
+  // Se deshace el paso que se dio al abrir: si no, el "atrás" del celu junta pasos que no hacen nada.
+  if (history.state?.dr) {
+    volviendo = true;
+    history.back();
+  } else history.replaceState(null, '', location.pathname);
 }
 function minimizar(a: Abierta) {
   a.marco.hidden = true;
@@ -73,6 +88,7 @@ function cerrar(a: Abierta) {
   a.marco.remove();
   a.boton.remove();
   if (ruta().split('/')[0] === a.p.id) limpiarRuta();
+  if (a.marco.contains(document.activeElement) || document.activeElement === document.body) a.desde?.focus({ preventScroll: true });
 }
 
 function crear(p: Programa, resto: string): Abierta {
@@ -82,14 +98,14 @@ function crear(p: Programa, resto: string): Abierta {
   const barra = h('header', { className: 'barra' }, img(p.icono), txt,
     mini('min', 'Minimizar', () => minimizar(a)), mini('max', 'Maximizar', () => marco.classList.toggle('grande')), mini('x', 'Cerrar', () => cerrar(a)));
   const cuerpo = h('div', { className: `cuerpo p-${p.id}` });
-  const marco = h('section', { className: 'ventana', role: 'dialog', 'aria-label': p.titulo }, barra, cuerpo);
+  const marco = h('section', { className: 'ventana', role: 'dialog', tabIndex: -1, 'aria-label': p.titulo }, barra, cuerpo);
   const btxt = h('span', {}, p.titulo);
   const boton = h('button', { type: 'button', className: 'tarea', title: p.titulo, onclick: () => (marco.hidden || !marco.classList.contains('activa') ? ir(a.resto ? `${p.id}/${a.resto}` : p.id) : minimizar(a)) }, img(p.icono), btxt);
   const W = innerWidth, H = innerHeight - 40, w = Math.min(p.w, W - 24), alto = Math.min(p.h, H - 24);
   corrida = (corrida + 1) % 6;
   Object.assign(marco.style, { width: `${w}px`, height: `${alto}px`, left: `${Math.max(8, Math.min(W - w - 8, (W - w) / 2 + (corrida - 2) * 26))}px`, top: `${Math.max(6, Math.min(H - alto - 6, (H - alto) / 2 + (corrida - 2) * 20))}px` });
   const a: Abierta = {
-    p, marco, boton, resto, fin: undefined,
+    p, marco, boton, resto, fin: undefined, desde: document.activeElement as HTMLElement | null,
     titulo(t) { txt.textContent = btxt.textContent = t; },
     cerrar: () => cerrar(a),
   };
@@ -116,6 +132,7 @@ function crear(p: Programa, resto: string): Abierta {
   tareas.append(boton);
   abiertas.set(p.id, a);
   a.fin = p.abrir(cuerpo, a, resto);
+  marco.focus({ preventScroll: true });
   return a;
 }
 
@@ -123,14 +140,17 @@ function crear(p: Programa, resto: string): Abierta {
 function atender() {
   const [id, ...mas] = ruta().split('/');
   const resto = mas.join('/');
-  const p = programas.get(id);
+  const p = programas.get(id), vuelta = volviendo;
+  volviendo = false;
   if (!p) {
     // El "atrás" del celular vuelve al escritorio.
     if (esCelu()) [...abiertas.values()].filter((a) => !a.marco.hidden).forEach(cerrar);
     return;
   }
   let a = abiertas.get(id);
-  if (a && a.resto !== resto) {
+  // Al cerrar una ventana se puede caer en la dirección de otra que ya se había cerrado: no se la reabre.
+  if (vuelta && !a) return history.replaceState(null, '', location.pathname);
+  if (a && a.resto !== resto && (resto || !p.queda)) {
     a.fin?.();
     const cuerpo = a.marco.querySelector<HTMLElement>('.cuerpo')!;
     cuerpo.replaceChildren();

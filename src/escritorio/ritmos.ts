@@ -28,7 +28,7 @@ const pulso = (bpm: number | null) => {
 
 export function abrirRitmos(cuerpo: HTMLElement, _v: Ventana, resto: string) {
   const r = deCodigo(resto) ?? deKit(0);
-  let elegida = 0, sonando = false, paso = 0, compas = 0, proximo = 0, reloj = 0;
+  let cerrado = false, pedido = 0, elegida = 0, sonando = false, paso = 0, compas = 0, proximo = 0, reloj = 0;
   const colas = new Set<number>();
 
   const archivo = () => KITS[r.kit].archivo as `kit-${string}`;
@@ -44,7 +44,10 @@ export function abrirRitmos(cuerpo: HTMLElement, _v: Ventana, resto: string) {
   // Cambiar de género con el ritmo andando no lo corta: entra apenas baja el kit.
   const estilos = KITS.map((k, i) => h('button', { type: 'button', className: 'xp', onclick: async () => {
     unlockAudio();
+    // Vale el último que se tocó, y solo si la ventana sigue abierta cuando termina de bajar.
+    const este = ++pedido;
     await loadSounds(KITS[i].archivo as `kit-${string}`);
+    if (cerrado || este !== pedido) return;
     Object.assign(r, deKit(i));
     ver();
     if (!sonando) void arrancar();
@@ -128,8 +131,13 @@ export function abrirRitmos(cuerpo: HTMLElement, _v: Ventana, resto: string) {
     unlockAudio();
     sonando = true;
     ver();
-    await loadSounds(archivo());
+    const bajo = await loadSounds(archivo());
     if (!sonando || reloj) return;
+    if (!bajo) {
+      parar();
+      play.textContent = 'No cargó';
+      return;
+    }
     paso = compas = 0;
     proximo = audioNow() + 0.06;
     reloj = window.setInterval(anotar, 30);
@@ -163,6 +171,7 @@ export function abrirRitmos(cuerpo: HTMLElement, _v: Ventana, resto: string) {
   ver();
   void loadSounds(archivo());
   return () => {
+    cerrado = true;
     parar();
     removeEventListener('keydown', tecla);
     document.removeEventListener('visibilitychange', escondida);

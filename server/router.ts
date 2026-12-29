@@ -93,6 +93,13 @@ export async function handleApi(req: Request, ip = clientIp(req)): Promise<Respo
       const b = await body(req);
       if (!b) return fail(400, 'Pedido inválido.');
       const device = b.device;
+      // Solo el set favorito del que ya tiene raro: lo demás queda como está (no hay nada escrito que revisar).
+      if (typeof b.soloTema === 'string') {
+        const mio = typeof device === 'string' && UUID.test(device) ? await store.byDevice(device) : null;
+        if (!mio) return fail(404, 'Ese raro no existe.');
+        const raro = await store.upsert({ device_id: mio.device_id, ip_hash: hashIp(ip), name: mio.name, look: mio.look, phrase: mio.phrase ?? '', tema: TEMA_OK.test(b.soloTema) ? b.soloTema : '' });
+        return json({ raro, total: await store.count() });
+      }
       const look = validLook(b.look);
       const name = cleanName(b.name);
       if (typeof device !== 'string' || !UUID.test(device) || !look) return fail(400, 'Pedido inválido.');
