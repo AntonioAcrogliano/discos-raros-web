@@ -1,4 +1,5 @@
 import { LOOK, type Look } from '../shared/look';
+import { type Puestos, TABLAS, TABLA_KEYS } from '../shared/records';
 import './style-kit/kit.css';
 import './style-kit/font';
 import './ui/ui.css';
@@ -61,11 +62,11 @@ async function load() {
     return login((e as Error).message);
   }
 
-  const borrar = (path: string, row: HTMLElement) => {
-    const b = el('button', 'btn chico rojo', 'BORRAR');
+  const borrar = (path: string, row: HTMLElement, texto = 'BORRAR') => {
+    const b = el('button', 'btn chico rojo', texto);
     b.addEventListener('click', async () => {
       // Dos clicks para borrar: el primero arma, el segundo confirma.
-      if (b.textContent === 'BORRAR') return void (b.textContent = '¿SEGURO?');
+      if (b.textContent === texto) return void (b.textContent = '¿SEGURO?');
       b.disabled = true;
       try {
         await call(path, 'DELETE');
@@ -111,6 +112,15 @@ async function load() {
     chat.append(row);
   }
 
+  // La tabla de récords: el puntaje lo manda el navegador, así que un tramposo se saca a mano.
+  const records = el('div', 'admin-lista');
+  const { tabla } = await call<{ tabla: Puestos }>('/api/records').catch(() => ({ tabla: null }));
+  for (const k of tabla ? TABLA_KEYS : []) for (const p of tabla![k]) {
+    const row = el('div', 'admin-fila');
+    row.append(el('b', '', p.raro.name), el('span', '', `${TABLAS[k].nombre}: ${p.puntos}${TABLAS[k].unidad}`), el('span', 'aviso'), borrar(`/api/admin?tipo=records&id=${p.raro.id}`, row, 'SACAR'));
+    records.append(row);
+  }
+
   // El exportador trae Three.js: se baja recién acá, después de entrar con la clave.
   const exportBody = el('div', 'panel-body');
   const todos = async () => {
@@ -135,6 +145,10 @@ async function load() {
         el('p', data.supabase ? 'ok' : 'error', data.supabase ? 'GUARDANDO EN SUPABASE' : 'MODO LOCAL: SE GUARDA EN .data/db.json (FALTA CONFIGURAR SUPABASE)'),
         data.raros.length ? raros : el('p', 'aviso', 'TODAVÍA NO HAY NADIE EN LA PISTA.'),
       ]),
+    ]),
+    el('section', 'panel', [
+      el('header', 'panel-title', 'RECORDS'),
+      el('div', 'panel-body', [records.childElementCount ? records : el('p', 'aviso', 'TODAVÍA NO HAY.')]),
     ]),
     el('section', 'panel', [
       el('header', 'panel-title', `CHAT (ULTIMOS ${(data.chat ?? []).length})`),

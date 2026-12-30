@@ -1,6 +1,6 @@
 import { gameSound, sfx } from '../../style-kit/sfx';
 import { type Ventana, h } from '../ventanas';
-import { type Actor, alFrente, anotar, pintarRaro, record, reparto } from './comun';
+import { type Actor, aLaTabla, alFrente, pintarRaro, reparto, resultado } from './comun';
 
 /**
  * El Buscaminas, con raros escondidos en vez de minas. Tocar destapa; mantener apretado (o el
@@ -22,6 +22,7 @@ export function abrirBuscararos(cuerpo: HTMLElement, _v: Ventana) {
   const modos = NIVELES.map((n, i) => h('button', { type: 'button', className: 'xp', onclick: () => { nivel = i; sfx.select(); nuevo(); } }, n.nombre));
   const dice = h('p', { className: 'dice', role: 'status' }), campo = h('div', { className: 'campo' }), lugar = h('div', { className: 'lugar' }, campo);
 
+  const laTabla = () => (nivel ? 'dificil' : 'facil') as 'facil' | 'dificil';
   const vecinos = (i: number) => {
     const x = i % W, y = Math.floor(i / W), r: number[] = [];
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && x + dx >= 0 && x + dx < W && y + dy >= 0 && y + dy < H) r.push(i + dy * W + dx);
@@ -79,8 +80,8 @@ export function abrirBuscararos(cuerpo: HTMLElement, _v: Ventana) {
   const ganar = () => {
     estado = 'gana';
     casillas.forEach((c) => c.raro && !c.bandera && (c.bandera = true, c.b.classList.add('marcada')));
-    const s = Math.max(1, Math.floor(tiempo)), que = `buscararos-${nivel}`, nuevoRecord = anotar(que, s, true);
-    dice.textContent = nuevoRecord ? `¡Récord! ${s} s` : `${s} s. Récord: ${record(que)} s`;
+    const s = Math.max(1, Math.floor(tiempo)), poner = (x: string) => { if (estado === 'gana') dice.textContent = `${s} s. ${x}`; };
+    poner(resultado(laTabla(), s, poner));
     gameSound('gana', 0.8);
     ver();
   };
@@ -167,7 +168,7 @@ export function abrirBuscararos(cuerpo: HTMLElement, _v: Ventana) {
   }, 100);
   const ojo = new ResizeObserver(medir);
 
-  cuerpo.append(h('div', { className: 'mesada' }, h('div', { className: 'tablero' }, faltan, cara, reloj), h('div', { className: 'mando' }, ...modos, bandera), dice), lugar);
+  cuerpo.append(h('div', { className: 'mesada' }, h('div', { className: 'tablero' }, faltan, cara, reloj), h('div', { className: 'mando' }, ...modos, bandera, aLaTabla(laTabla)), dice), lugar);
   ojo.observe(lugar);
   nuevo();
   void reparto().then((l) => { if (!cerrado) elenco = l; });

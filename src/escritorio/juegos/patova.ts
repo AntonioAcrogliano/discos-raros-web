@@ -2,7 +2,7 @@ import { type Look, randomLook } from '../../../shared/look';
 import { gameSound, loadSounds, sfx, unlockAudio } from '../../style-kit/sfx';
 import { Estudio } from '../estudio';
 import { type Ventana, h } from '../ventanas';
-import { alFrente, cartel, esMia, final, record } from './comun';
+import { alFrente, cartel, esMia, final, tuRecord } from './comun';
 
 /**
  * Sos el patova: a la derecha pasa, a la izquierda se vuelve a la casa. Una lista dice quién no
@@ -183,7 +183,7 @@ export function abrirPatova(cuerpo: HTMLElement, _v: Ventana) {
   };
   addEventListener('keydown', tecla);
 
-  cuerpo.append(h('div', { className: 'marcador' }, cuantos, h('span', {}, record('patova') ? `Récord: ${record('patova')}` : ''), vidas), puerta, h('div', { className: 'decide' }, boton(false), boton(true)));
+  cuerpo.append(h('div', { className: 'marcador' }, cuantos, h('span', {}, tuRecord('patova')), vidas), puerta, h('div', { className: 'decide' }, boton(false), boton(true)));
   verVidas();
   persona.hidden = true;
   puerta.append(cartel('Patova', 'Mirá la lista y decidí', 'Jugar', arrancar));

@@ -8,6 +8,7 @@ import { FOTOS } from './fotos';
 import { montarPaint } from './paint';
 import { abrirPerfil, abrirRaros } from './raros';
 import { abrirRitmos } from './ritmos';
+import { abrirRecords } from './records';
 import { soltarRaros } from './sueltos';
 import { type Programa, arrancar, capa, h, img, ir, noAnda, tareas } from './ventanas';
 
@@ -129,7 +130,7 @@ function abrirChat(cuerpo: HTMLElement) {
 function abrirJuegos(cuerpo: HTMLElement) {
   // Los dos primeros se juegan en el patio del boliche (3D); los demás, en su ventana.
   const juego = (id: string, n: string, run: () => void) => h('button', { type: 'button', className: 'juego', onclick: run }, h('img', { src: `/escritorio/juego-${id}.webp`, alt: '' }), h('b', {}, n));
-  cuerpo.append(juego('pelea', 'Discos vs Raros', () => aBoliche('?directo#/pelea')), juego('futbol', 'Cabezazos', () => aBoliche('?directo#/futbol')), ...JUEGOS.map((j) => juego(j.id, j.titulo, () => ir(j.id))));
+  cuerpo.append(juego('pelea', 'Discos vs Raros', () => aBoliche('?directo#/pelea')), juego('futbol', 'Cabezazos', () => aBoliche('?directo#/futbol')), ...JUEGOS.map((j) => juego(j.id, j.titulo, () => ir(j.id))), h('button', { type: 'button', className: 'juego a-records', onclick: () => ir('records') }, img('records'), h('b', {}, 'Récords')));
 }
 function abrirInfo(cuerpo: HTMLElement) {
   cuerpo.append(h('div', { className: 'duo-info' }, h('i', { className: 'baila d' }), h('i', { className: 'baila r' })),
@@ -164,8 +165,9 @@ const PROGRAMAS = [
   p('info', 'Discos Raros', 'info', 480, 420, abrirInfo),
   p('raro', 'Perfil', 'perfil', 600, 440, abrirPerfil),
   ...JUEGOS,
+  { ...p('records', 'Récords', 'records', 400, 520, abrirRecords), queda: true },
 ];
-const VISIBLES = PROGRAMAS.filter((x) => x.id !== 'raro' && !JUEGOS.includes(x));
+const VISIBLES = PROGRAMAS.filter((x) => x.id !== 'raro' && x.id !== 'records' && !JUEGOS.includes(x));
 /** El Paint no es una ventana: se dibuja sobre el fondo (paint.ts), con su dirección (#/paint). */
 const PAINT = { id: 'paint', titulo: 'Paint', icono: 'paint' };
 // Las direcciones de antes, cuando todo vivía adentro del boliche.

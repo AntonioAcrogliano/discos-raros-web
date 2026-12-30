@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { TEMA_OK, cleanChat, cleanName, cleanPhrase, validLook } from '../shared/look.js';
+import { PUESTOS, type Puestos, TABLA_KEYS, limpiarRecords, mejores } from '../shared/records.js';
 import { getSets } from './sets.js';
 import { type ChatRow, getStore, usingSupabase } from './store.js';
 
@@ -61,6 +62,8 @@ const CHAT_KEEP = 7 * DAY;
 /** Lo que sale del servidor de un mensaje del chat (sin la IP). */
 const chatPub = ({ id, raro_id, name, text, created_at }: ChatRow) => ({ id, raro: raro_id, name, text, at: created_at });
 
+const puestos = async () => Object.fromEntries(await Promise.all(TABLA_KEYS.map(async (k) => [k, await getStore().top(k, PUESTOS)]))) as Puestos;
+
 export async function handleApi(req: Request, ip = clientIp(req)): Promise<Response> {
   const url = new URL(req.url);
   const path = url.pathname.replace(/\/+$/, '');
@@ -97,7 +100,7 @@ export async function handleApi(req: Request, ip = clientIp(req)): Promise<Respo
       if (typeof b.soloTema === 'string') {
         const mio = typeof device === 'string' && UUID.test(device) ? await store.byDevice(device) : null;
         if (!mio) return fail(404, 'Ese raro no existe.');
-        const raro = await store.upsert({ device_id: mio.device_id, ip_hash: hashIp(ip), name: mio.name, look: mio.look, phrase: mio.phrase ?? '', tema: TEMA_OK.test(b.soloTema) ? b.soloTema : '' });
+        const raro = await store.upsert({ device_id: mio.device_id, ip_hash: hashIp(ip), name: mio.name, look: mio.look, phrase: mio.phrase ?? '', tema: TEMA_OK.test(b.soloTema) ? b.soloTema : '', records: mio.records ?? {} });
         return json({ raro, total: await store.count() });
       }
       const look = validLook(b.look);
@@ -115,8 +118,23 @@ export async function handleApi(req: Request, ip = clientIp(req)): Promise<Respo
       }
       // El tema del perfil se elige en el escritorio: si el pedido no lo trae, queda el que tenía.
       const tema = typeof b.tema === 'string' ? (TEMA_OK.test(b.tema) ? b.tema : '') : (existing?.tema ?? '');
-      const raro = await store.upsert({ device_id: device, ip_hash: ipHash, name, look, phrase, tema });
+      const raro = await store.upsert({ device_id: device, ip_hash: ipHash, name, look, phrase, tema, records: existing?.records ?? {} });
       return json({ raro, total: await store.count() });
+    }
+
+    // --- Récords de los juegos ------------------------------------------------------
+    // El puntaje lo dice el navegador: se descarta lo imposible, y lo dudoso se saca desde el admin.
+    if (path === '/api/records' && req.method === 'GET') return json({ tabla: await puestos() }, 200, { 'cache-control': 'no-store' });
+    if (path === '/api/records' && req.method === 'POST') {
+      const b = await body(req);
+      const mio = typeof b?.device === 'string' && UUID.test(b.device) ? await store.byDevice(b.device) : null;
+      if (!mio) return fail(403, 'Armate un raro para entrar en la tabla.');
+      const { fuera, ...nuevos } = limpiarRecords(b?.records);
+      const records = mejores(mio.records ?? {}, nuevos);
+      if (JSON.stringify(records) !== JSON.stringify(mio.records ?? {})) {
+        await store.upsert({ device_id: mio.device_id, ip_hash: mio.ip_hash, name: mio.name, look: mio.look, phrase: mio.phrase ?? '', tema: mio.tema ?? '', records });
+      }
+      return json({ tabla: await puestos() });
     }
 
     // --- Chat ----------------------------------------------------------------------
@@ -182,6 +200,11 @@ export async function handleApi(req: Request, ip = clientIp(req)): Promise<Respo
         const tipo = url.searchParams.get('tipo');
         if (tipo === 'mensaje') await store.removeMessage(id);
         else if (tipo === 'chat') await store.removeChat(id);
+        else if (tipo === 'records') {
+          // Queda afuera de la tabla (el raro sigue en la pista).
+          const r = await store.rowById(id);
+          if (r) await store.upsert({ device_id: r.device_id, ip_hash: r.ip_hash, name: r.name, look: r.look, phrase: r.phrase ?? '', tema: r.tema ?? '', records: { fuera: true } });
+        }
         else await store.remove(id);
         return json({ ok: true });
       }

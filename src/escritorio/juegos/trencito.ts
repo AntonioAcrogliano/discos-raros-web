@@ -1,7 +1,7 @@
 import { audioLive, audioNow, drum, gameSound, loadSounds, sfx, unlockAudio } from '../../style-kit/sfx';
 import { KITS } from '../kits';
 import { type Ventana, h } from '../ventanas';
-import { type Actor, alFrente, cartel, esMia, final, pintarRaro, record, reparto } from './comun';
+import { type Actor, alFrente, cartel, esMia, final, pintarRaro, reparto, tuRecord } from './comun';
 
 /**
  * El trencito: la viborita, con Discos o Raros adelante y la gente que se va colgando atrás. El
@@ -83,7 +83,7 @@ export function abrirTrencito(cuerpo: HTMLElement, _v: Ventana) {
     void loadSounds(kit.archivo as `kit-${string}`);
     llega();
     cuantos.textContent = '0';
-    mejor.textContent = record('trencito') ? `Récord: ${record('trencito')}` : '';
+    mejor.textContent = tuRecord('trencito');
     relojAntes = 0;
     estado = 'juega';
   };
@@ -261,7 +261,7 @@ export function abrirTrencito(cuerpo: HTMLElement, _v: Ventana) {
   ojo.observe(pista);
 
   cuerpo.append(h('div', { className: 'marcador' }, cuantos, mejor), pista);
-  mejor.textContent = record('trencito') ? `Récord: ${record('trencito')}` : '';
+  mejor.textContent = tuRecord('trencito');
   void reparto().then((l) => {
     if (cerrado) return;
     elenco = l;

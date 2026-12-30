@@ -1,22 +1,23 @@
 import { LOOK, type Look, randomLook } from '../../../shared/look';
+import { TABLAS, type Tabla } from '../../../shared/records';
 import { datos, pista } from '../datos';
+import { anotar, miPuesto, mios, tabla } from '../records';
 import { sfx } from '../../style-kit/sfx';
-import { h } from '../ventanas';
+import { h, ir } from '../ventanas';
 
 /** Lo que comparten los juegos que se juegan adentro del escritorio (Buscararos, Trencito y Patova). */
 
-const GUARDADO = 'dr-records';
-const leer = (): Record<string, number> => {
-  try { return JSON.parse(localStorage.getItem(GUARDADO) ?? '{}') ?? {}; } catch { return {}; }
-};
-export const record = (juego: string): number => Number(leer()[juego]) || 0;
-/** Anota el puntaje si es el mejor (`menos`: gana el más bajo, como en un tiempo). Dice si fue récord. */
-export function anotar(juego: string, puntos: number, menos = false) {
-  const antes = record(juego);
-  if (antes ? (menos ? puntos >= antes : puntos <= antes) : !puntos) return false;
-  try { localStorage.setItem(GUARDADO, JSON.stringify({ ...leer(), [juego]: puntos })); } catch { /* sin lugar */ }
-  return true;
+/** "Récord: 12", o nada si todavía no hay. */
+export const tuRecord = (t: Tabla) => (mios()[t] === undefined ? '' : `Récord: ${mios()[t]}${TABLAS[t].unidad}`);
+/** Anota el resultado y lo sube. Devuelve qué decir; si entró en la tabla de todos, avisa el puesto por `puesto`. */
+export function resultado(t: Tabla, puntos: number, puesto: (texto: string) => void) {
+  const nuevo = anotar(t, puntos);
+  if (nuevo) {
+    void tabla().then((p) => { const n = miPuesto(p, t); if (n) puesto(`¡Récord! Puesto ${n}`); }).catch(() => { /* sin red: sube la próxima */ });
+  }
+  return nuevo ? '¡Récord!' : tuRecord(t);
 }
+export const aLaTabla = (t: () => Tabla) => h('button', { type: 'button', className: 'xp copa', 'aria-label': 'Tabla de récords', onclick: () => { sfx.select(); ir(`records/${t()}`); } }, h('img', { src: '/escritorio/records.webp', alt: '' }));
 
 /** El cartel del medio: para arrancar y para el final. */
 export function cartel(titulo: string, abajo: string, boton: string, run: () => void) {
@@ -75,9 +76,12 @@ export function pintarRaro(g: CanvasRenderingContext2D, a: Actor, tiempo: number
   caja(LOOK.peloColor[a.look.peloColor], -2.5, -18, 5, 2);
 }
 
-/** Pasa el resultado al cartel del final. */
-export function final(juego: string, puntos: number, texto: string, otra: () => void, menos = false, unidad = '') {
-  const nuevo = anotar(juego, puntos, menos), mejor = record(juego);
-  if (nuevo) setTimeout(sfx.start, 700);
-  return cartel(texto, nuevo ? '¡Récord!' : mejor ? `Récord: ${mejor}${unidad}` : '', 'Otra vez', otra);
+/** El cartel del final, con el récord y el acceso a la tabla. */
+export function final(t: Tabla, puntos: number, texto: string, otra: () => void) {
+  const abajo = h('span', { role: 'status' }), c = cartel(texto, '', 'Otra vez', otra);
+  abajo.textContent = resultado(t, puntos, (x) => (abajo.textContent = x));
+  if (abajo.textContent.startsWith('¡')) setTimeout(sfx.start, 700);
+  c.querySelector('b')!.after(abajo);
+  c.append(aLaTabla(() => t));
+  return c;
 }

@@ -1,10 +1,13 @@
 import type { Look, Raro } from '../shared/look.js';
+import { type Puesto, type Records, TABLAS, type Tabla, limpiarRecords } from '../shared/records.js';
 
 /** Fila completa de un personaje (lo que no sale del servidor: dispositivo e IP hasheada). */
 export interface RaroRow extends Raro {
   device_id: string;
   ip_hash: string;
   created_at: string;
+  /** Sus récords en los juegos (no salen con el raro: van en la tabla). */
+  records?: Records;
 }
 
 export interface MessageRow {
@@ -33,6 +36,10 @@ export interface Store {
   sample(recent: number, random: number): Promise<Raro[]>;
   byDevice(deviceId: string): Promise<RaroRow | null>;
   byId(id: string): Promise<Raro | null>;
+  /** La fila entera (para el admin). */
+  rowById(id: string): Promise<RaroRow | null>;
+  /** Los `n` mejores de un juego. */
+  top(t: Tabla, n: number): Promise<Puesto[]>;
   /** Crea el personaje del dispositivo, o lo pisa si ya tenía uno. */
   upsert(row: NewRaro): Promise<Raro>;
   createdSince(ipHash: string, sinceIso: string): Promise<number>;
@@ -58,23 +65,25 @@ export interface NewRaro {
   look: Look;
   phrase: string;
   tema: string;
+  records: Records;
 }
 
 /**
- * La frase se guarda adentro de la columna `look` (un JSON), como `frase` (y el set favorito, como `tema`): así no hubo que
+ * La frase se guarda adentro de la columna `look` (un JSON), como `frase` (y el set favorito, como `tema`, y sus récords, como `records`): así no hubo que
  * tocar las tablas ni la función de la pista. De acá para afuera viaja aparte, como `phrase`.
  */
-type Packed = Look & { frase?: unknown; tema?: unknown };
-const pack = ({ phrase, tema, look, ...row }: NewRaro) => ({ ...row, look: { ...look, frase: phrase, ...(tema ? { tema } : {}) } });
+type Packed = Look & { frase?: unknown; tema?: unknown; records?: unknown };
+const pack = ({ phrase, tema, records, look, ...row }: NewRaro) => ({ ...row, look: { ...look, frase: phrase, ...(tema ? { tema } : {}), ...(Object.keys(records).length ? { records } : {}) } });
 function unpack(packed: Look): { look: Look; phrase: string; tema: string } {
-  const { frase, tema, ...look } = packed as Packed;
+  const { frase, tema, records: _, ...look } = packed as Packed;
   return { look: look as Look, phrase: typeof frase === 'string' ? frase : '', tema: typeof tema === 'string' ? tema : '' };
 }
 
 /** Lo que sale del servidor de un personaje. */
 export const pub = ({ id, name, look }: Raro): Raro => ({ id, name, ...unpack(look) });
 /** La fila entera, con la frase ya separada del look. */
-const full = (r: RaroRow): RaroRow => ({ ...r, ...unpack(r.look) });
+const full = (r: RaroRow): RaroRow => ({ ...r, ...unpack(r.look), records: limpiarRecords((r.look as Packed).records) });
+const puesto = (r: Raro, t: Tabla): Puesto => ({ raro: pub(r), puntos: limpiarRecords((r.look as Packed).records)[t] ?? 0 });
 
 // --- Supabase (producción) --------------------------------------------------------
 // Se habla directo con la API REST (PostgREST) usando la service key, que solo vive en el
@@ -121,6 +130,18 @@ class SupabaseStore implements Store {
     const res = await this.call(`raros?id=eq.${encodeURIComponent(id)}&select=id,name,look&limit=1`);
     const row = ((await res.json()) as Raro[])[0];
     return row ? pub(row) : null;
+  }
+
+  async rowById(id: string) {
+    const res = await this.call(`raros?id=eq.${encodeURIComponent(id)}&limit=1`);
+    const row = ((await res.json()) as RaroRow[])[0];
+    return row ? full(row) : null;
+  }
+
+  async top(t: Tabla, n: number) {
+    // (A igual puntaje, primero el raro más viejo: así el orden no baila.)
+    const res = await this.call(`raros?select=id,name,look&look->records->>${t}=not.is.null&order=look->records->${t}.${TABLAS[t].menos ? 'asc' : 'desc'},created_at.asc&limit=${n}`);
+    return ((await res.json()) as Raro[]).map((r) => puesto(r, t));
   }
 
   async upsert(row: NewRaro) {
@@ -232,6 +253,16 @@ class FileStore implements Store {
   async byId(id: string) {
     const row = (await this.load()).raros.find((r) => r.id === id);
     return row ? pub(row) : null;
+  }
+
+  async rowById(id: string) {
+    const row = (await this.load()).raros.find((r) => r.id === id);
+    return row ? full(row) : null;
+  }
+
+  async top(t: Tabla, n: number) {
+    const all = [...(await this.load()).raros].sort((a, b) => a.created_at.localeCompare(b.created_at)).map((r) => puesto(r, t)).filter((p) => p.puntos);
+    return all.sort((a, b) => (TABLAS[t].menos ? a.puntos - b.puntos : b.puntos - a.puntos)).slice(0, n);
   }
 
   async upsert(input: NewRaro) {

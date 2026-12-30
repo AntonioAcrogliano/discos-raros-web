@@ -252,6 +252,27 @@ html.escritorio, html.escritorio body { margin: 0; height: 100%; overflow: hidde
 .cartel b { font: bold 24px 'Trebuchet MS', Tahoma, sans-serif; color: #0046d5; }
 .cartel .xp { min-height: 44px; min-width: 130px; margin-top: 4px; font-size: 16px; }
 
+/* Récords */
+.a-records { display: flex; flex-direction: column; align-items: center; justify-content: space-between; }
+.juego.a-records img { width: auto; height: 0; min-height: 90px; flex: 1; margin: 0; aspect-ratio: auto; object-fit: contain; background: none; image-rendering: auto; }
+.copa { padding: 2px 10px !important; }
+.copa img { width: 32px; height: 32px; }
+.p-records { display: flex; flex-direction: column; overflow: hidden; }
+.p-records .solapas { flex-wrap: wrap; padding-top: 8px; }
+@media (max-width: 500px) { .p-records .solapas button { flex-basis: 40%; } }
+.podio { flex: 1; min-height: 0; overflow: auto; margin: 0; padding: 0; list-style: none; background: #fff; border-top: 1px solid #919b9c; }
+.podio li > button { width: 100%; display: flex; align-items: center; gap: 10px; padding: 3px 14px 3px 8px; text-align: left; background: none; border: 0; border-bottom: 1px solid #eee; }
+.podio li > button:hover { background: #e4edfb; }
+.podio i { flex: none; width: 30px; text-align: center; color: #777; font: bold 18px 'Trebuchet MS', Tahoma, sans-serif; }
+.podio li:nth-child(1) i { font-size: 28px; color: #d29a00; } .podio li:nth-child(2) i { font-size: 24px; color: #7d8795; } .podio li:nth-child(3) i { font-size: 21px; color: #a8622a; }
+.podio canvas { flex: none; width: 48px; height: 60px; }
+.podio li:nth-child(1) canvas { width: 72px; height: 90px; }
+.podio span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.podio b { font-size: 18px; color: #0046d5; }
+.podio .mio { background: #fff6a0; }
+.pie-podio { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; padding: 8px; }
+.pie-podio span { flex: 1; }
+
 /* Buscararos */
 .p-buscararos { display: flex; flex-direction: column; overflow: hidden; background: #c9c7ba; }
 .mesada { flex: none; padding: 8px 8px 0; }
