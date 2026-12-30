@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CSS3DObject, CSS3DRenderer } from 'three/examples/jsm/renderers/CSS3DRenderer.js';
 import type { PSXStage } from '../../style-kit';
+import { type YTPlayer, loadApi } from '../../youtube';
 import { CLUB } from './club';
 
 /**
@@ -11,36 +12,6 @@ import { CLUB } from './club';
  * YouTube exige que el player se vea y no deja leer el audio, así que la tele es el player
  * de verdad: se puede pausar, adelantar o cambiar el volumen desde ahí.
  */
-
-interface YTPlayer {
-  loadVideoById(id: string): void;
-  playVideo(): void;
-  pauseVideo(): void;
-  setVolume(v: number): void;
-  getVolume(): number;
-  unMute(): void;
-  mute(): void;
-  isMuted(): boolean;
-  getPlayerState(): number;
-  getCurrentTime(): number;
-  getPlaybackRate(): number;
-}
-interface YTNamespace {
-  Player: new (el: HTMLElement, o: Record<string, unknown>) => YTPlayer;
-}
-
-let apiPromise: Promise<YTNamespace> | null = null;
-function loadApi(): Promise<YTNamespace> {
-  apiPromise ??= new Promise((resolve, reject) => {
-    const w = window as unknown as { YT?: YTNamespace; onYouTubeIframeAPIReady?: () => void };
-    w.onYouTubeIframeAPIReady = () => resolve(w.YT!);
-    const s = document.createElement('script');
-    s.src = 'https://www.youtube.com/iframe_api';
-    s.onerror = () => reject(new Error('No cargó YouTube'));
-    document.head.append(s);
-  });
-  return apiPromise;
-}
 
 /** Resolución del player en píxeles CSS (16:9); se escala al tamaño de la tele en la escena. */
 const PX_W = 640, PX_H = 360;
@@ -57,6 +28,7 @@ export class Tele {
   private holder = document.createElement('div');
   private player: YTPlayer | null = null;
   private pending: string | null = null;
+  private desde = 0;
 
   constructor(private stage: PSXStage) {
     const dom = this.css.domElement;
@@ -217,14 +189,15 @@ export class Tele {
     else this.player.playVideo();
   }
 
-  /** Pone un video. Tiene que llamarse después de un click (PRESS START) para que suene. */
-  async play(videoId: string) {
+  /** Pone un video, desde el segundo `desde`. Tiene que llamarse después de un click (PRESS START) para que suene. */
+  async play(videoId: string, desde = 0) {
     this.videoId = videoId;
+    this.desde = desde;
     this.object.visible = true;
-    if (this.player) return this.player.loadVideoById(videoId);
+    if (this.player) return this.player.loadVideoById({ videoId, startSeconds: desde });
     if (this.pending) return void (this.pending = videoId);
     this.pending = videoId;
-    let YT: YTNamespace;
+    let YT: Awaited<ReturnType<typeof loadApi>>;
     try {
       YT = await loadApi();
     } catch {
@@ -239,13 +212,13 @@ export class Tele {
       width: String(PX_W),
       height: String(PX_H),
       videoId: this.pending,
-      playerVars: { autoplay: 1, playsinline: 1, rel: 0, mute: this.sound ? 0 : 1 },
+      playerVars: { autoplay: 1, playsinline: 1, rel: 0, mute: this.sound ? 0 : 1, start: Math.floor(desde) },
       events: {
         onReady: (e: { target: YTPlayer }) => {
           this.player = e.target;
           this.send();
           if (this.sound) e.target.unMute();
-          if (this.pending && this.pending !== videoId) e.target.loadVideoById(this.pending);
+          if (this.pending && this.pending !== videoId) e.target.loadVideoById({ videoId: this.pending, startSeconds: this.desde });
           else e.target.playVideo();
           this.pending = null;
           // Si cargó después del PRESS START, el navegador puede no dejarlo arrancar con sonido

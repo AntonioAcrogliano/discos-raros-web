@@ -10,7 +10,7 @@ html.escritorio, html.escritorio body { margin: 0; height: 100%; overflow: hidde
 .escritorio canvas { image-rendering: pixelated; }
 
 /* --- Fondo ------------------------------------------------------------------------ */
-.fondo { position: fixed; inset: 0 0 var(--abajo); overflow: hidden; background: #3a78d8 url(/escritorio/fondo-v.webp) center bottom / cover; }
+.fondo { position: fixed; inset: 0 0 calc(var(--abajo) + var(--wmp, 0px)); overflow: hidden; background: #3a78d8 url(/escritorio/fondo-v.webp) center bottom / cover; }
 .fondo h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .iconos { position: absolute; z-index: 4; inset: calc(10px + env(safe-area-inset-top)) 6px auto; display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px 0; }
 .icono { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 4px 0; background: none; border: 0; }
@@ -27,7 +27,7 @@ html.escritorio, html.escritorio body { margin: 0; height: 100%; overflow: hidde
 .duo { z-index: 3; left: 0; right: 0; bottom: 1.5%; height: min(33vh, 74vw); display: flex; justify-content: space-between; pointer-events: none; }
 /* Discos y Raros bailan trabados a propósito, como un gif viejo: 16 poses en cuatro beats. El dibujo (b) es más ancho que su lugar, para que entren los brazos */
 .baila { position: relative; display: block; height: 100%; aspect-ratio: 300 / 460; }
-.baila b { position: absolute; inset: 0 -20%; pointer-events: none; background-size: 1600% 100%; animation: baila calc(var(--pulso, 0.94s) * 2) steps(16) infinite; }
+.baila b { position: absolute; inset: 0 -20%; pointer-events: none; background-size: 1600% 100%; animation: baila calc(var(--pulso, var(--set, 0.94s)) * 2) steps(16) infinite; }
 .duo .baila::after { content: ''; position: absolute; inset: 0 15%; pointer-events: auto; }
 .baila.d b { background-image: url(/escritorio/duo-d.webp); }
 .baila.r b { background-image: url(/escritorio/duo-r.webp); }
@@ -40,7 +40,7 @@ html.escritorio, html.escritorio body { margin: 0; height: 100%; overflow: hidde
 .suelto { position: absolute; left: 0; top: 0; width: 0; height: 0; }
 .cuadro { position: absolute; left: calc(var(--alto) * -0.4); bottom: calc(var(--alto) * -0.07); width: calc(var(--alto) * 0.8); height: var(--alto); overflow: hidden; clip-path: inset(0 12%); pointer-events: auto; cursor: grab; touch-action: none; user-select: none; }
 .sueltos { --alto: clamp(74px, 13vh, 118px); }
-.cuadro canvas { display: block; width: 1600%; height: 100%; animation: tira calc(var(--pulso, 0.94s) * 2) steps(16) infinite; }
+.cuadro canvas { display: block; width: 1600%; height: 100%; animation: tira calc(var(--pulso, var(--set, 0.94s)) * 2) steps(16) infinite; }
 .alzado .cuadro { cursor: grabbing; }
 .alzado canvas { animation-duration: 0.5s; }
 .quietos canvas { animation-play-state: paused; }
@@ -366,12 +366,56 @@ html.escritorio, html.escritorio body { margin: 0; height: 100%; overflow: hidde
 .error p i::after { transform: rotate(-45deg); }
 .error div { display: flex; justify-content: center; gap: 8px; padding: 0 8px 12px; }
 
+/* --- Lo que todavía no se puede abrir ------------------------------------------------- */
+.con-candado { position: relative; }
+.con-candado img { filter: grayscale(1) brightness(0.8); }
+.icono.con-candado::after, .menu .con-candado::after { content: ''; position: absolute; width: 26px; height: 32px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 13 16' shape-rendering='crispEdges'%3E%3Cpath d='M3 0h7v1h1v1h1v5h1v9H0V7h1V2h1V1h1z' fill='%23111'/%3E%3Cpath d='M4 1h5v1h1v5H8V3H5v4H3V2h1z' fill='%23dfe3ea'/%3E%3Cpath d='M1 8h11v7H1z' fill='%23ffc81e'/%3E%3Cpath d='M1 13h11v2H1z' fill='%23d98a00'/%3E%3Cpath d='M6 9h2v2H7v2H6z' fill='%23111'/%3E%3C/svg%3E") center / contain no-repeat; }
+.icono.con-candado::after { left: calc(50% + 4px); top: 24px; }
+.menu .con-candado::after { left: 28px; top: calc(50% - 6px); width: 14px; height: 17px; }
+
+/* --- El reproductor: una franja sobre la barra en el celu, una ventanita en la compu ---------- */
+.con-wmp { --wmp: 66px; }
+.wmp { position: fixed; z-index: 9; inset: auto 0 var(--abajo); height: 66px; display: grid; grid-template: minmax(0, 1fr) / auto minmax(0, 1fr) auto; align-items: center; gap: 0 8px; padding: 0 8px 0 4px; background: linear-gradient(#dfe9fb, #8fb0ea 8%, #5c86d6 48%, #3c66bd 52%, #2f55a6); border-top: 1px solid #16357c; }
+.wmp > .barra, .wmp-largo, .wmp-vol, .wmp .ant { display: none; }
+.wmp.oculto { visibility: hidden; pointer-events: none; }
+.wmp-video { position: relative; width: 103px; height: 58px; overflow: hidden; background: #000; border-radius: 4px; box-shadow: 0 0 0 1px #0a1c48, 0 0 0 2px #a9c4f5; }
+.wmp-video iframe { position: absolute; left: 0; top: 0; width: 320px; height: 180px; border: 0; transform: scale(0.3222); transform-origin: 0 0; }
+.wmp-lcd { position: relative; height: 50px; min-width: 0; padding: 5px 8px; overflow: hidden; color: #7dff8a; background: linear-gradient(#0a130c, #14241a); border-radius: 5px; box-shadow: inset 0 0 0 1px #000, 0 1px 0 #cfe0ff; }
+.wmp-txt { overflow: hidden; white-space: nowrap; }
+.wmp-txt b { display: inline-block; font-size: 13px; animation: pasa 12s steps(90) infinite alternate; }
+@keyframes pasa { 0%, 12% { transform: none; } 88%, 100% { transform: translateX(min(0px, calc(var(--lcd, 150px) - 100%))); } }
+.wmp-lcd small { position: absolute; left: 8px; bottom: 5px; font-size: 12px; color: #ffe600; }
+.wmp-lcd canvas { position: absolute; right: 7px; bottom: 6px; image-rendering: pixelated; }
+.wmp.mudo .wmp-lcd small { animation: titila 1s steps(2) infinite; }
+.wmp.mudo .wmp-lcd canvas { opacity: 0; }
+@keyframes titila { 50% { opacity: 0.25; } }
+.wmp-mando { display: flex; align-items: center; gap: 6px; }
+.wmp-b { position: relative; width: 40px; height: 40px; padding: 0; background: radial-gradient(circle at 35% 22%, #fff, #b9cdf3 38%, #6487cf 75%, #3b5fb0); border: 1px solid #14306f; border-radius: 50%; }
+.wmp-b.play { width: 44px; height: 44px; background: radial-gradient(circle at 35% 22%, #e8ffd8, #6fd94d 40%, #2c9a1c 78%, #1b6d10); }
+.wmp-b:active { filter: brightness(0.85); }
+.wmp-b i { position: absolute; inset: 0; margin: auto; width: 16px; height: 16px; background: #14306f; clip-path: polygon(0 0, 65% 50%, 0 100%, 0 0, 75% 0, 100% 0, 100% 100%, 75% 100%, 75% 0); }
+.wmp-b.ant i { transform: scaleX(-1); }
+.wmp-b.play i { background: #fff; clip-path: polygon(14% 0, 100% 50%, 14% 100%); }
+.wmp-b.play.sonando i { clip-path: polygon(8% 0, 38% 0, 38% 100%, 62% 100%, 62% 0, 92% 0, 92% 100%, 8% 100%); }
+.notita { width: 34px; height: var(--barra); padding: 0; color: #fff; font-size: 22px !important; background: none; border: 0; text-shadow: 1px 1px 1px #0008; }
+
 /* --- Celular: cada ventana ocupa toda la pantalla ---------------------------------------- */
 @media (max-width: 700px), (max-height: 480px) {
   .ventana { inset: 0 0 var(--abajo) !important; width: auto !important; height: auto !important; padding-top: env(safe-area-inset-top); background: #0053ee; }
 }
+@media (max-width: 700px) { .con-wmp .boliche { --ancho: min(70vw, 34vh); } .con-wmp .duo { height: min(30vh, 70vw); } }
 /* Celular acostado */
 @media (max-height: 480px) {
+  /* El reproductor va adentro de la barra, como el de Windows. */
+  .con-wmp { --wmp: 0px; }
+  .con-wmp .con-wmp-lugar, .con-wmp .tareas { margin-right: 346px; }
+  .wmp { z-index: 61; inset: auto calc(112px + env(safe-area-inset-right)) env(safe-area-inset-bottom) auto; width: 340px; height: var(--barra); padding: 0 6px 0 3px; background: #1c4fc4; border: 0; }
+  .wmp-video { width: 71px; height: 40px; }
+  .wmp-video iframe { transform: scale(0.2222); }
+  .wmp-lcd { height: 38px; padding: 2px 7px; }
+  .wmp-lcd small { bottom: 2px; }
+  .wmp-lcd canvas { bottom: 3px; }
+  .wmp-b, .wmp-b.play { width: 36px; height: 36px; }
   .fondo { background-image: url(/escritorio/fondo.webp); }
   .iconos { right: auto; left: calc(6px + env(safe-area-inset-left)); grid-template-columns: repeat(4, 70px); }
   .icono img { width: 50px; height: 50px; }
@@ -409,6 +453,18 @@ html.escritorio, html.escritorio body { margin: 0; height: 100%; overflow: hidde
 /* --- Compu ----------------------------------------------------------------------------------- */
 @media (min-width: 701px) and (min-height: 481px) {
   .escritorio { --barra: 38px; }
+  .con-wmp { --wmp: 0px; }
+  .wmp { inset: 14px 14px auto auto; width: 306px; height: auto; display: block; padding: 0 8px 8px; border: 0; border-radius: 9px 9px 12px 12px; background: linear-gradient(90deg, #ffffff30, #fff0 12% 88%, #0003), linear-gradient(#7fa6ee, #4f7bd2 40%, #3560b9); box-shadow: 3px 4px 12px #0006, inset 0 -1px 0 #1b3f92; }
+  .wmp > .barra { display: flex; height: 28px; margin: 0 -8px 8px; border-radius: 8px 8px 0 0; cursor: default; }
+  .wmp .ctl { width: 21px; height: 20px; }
+  .wmp-video { width: 290px; height: 163px; }
+  .wmp-video iframe { width: 100%; height: 100%; transform: none; }
+  .wmp-lcd { --lcd: 274px; height: 48px; margin: 8px 0 0; }
+  .wmp-largo, .wmp-vol, .wmp .ant { display: block; }
+  .wmp-largo { width: 100%; height: 18px; margin: 5px 0 3px; accent-color: #6fd94d; }
+  .wmp-b { width: 30px; height: 30px; }
+  .wmp-b.play { width: 38px; height: 38px; }
+  .wmp-vol { flex: 1; min-width: 0; margin-left: 10px; accent-color: #ffe600; }
   html.escritorio, html.escritorio body { font-size: 13px; }
   .escritorio input, .escritorio select { min-height: 28px; padding: 3px 7px; font-size: 13px; }
   .fondo { background-image: url(/escritorio/fondo.webp); }

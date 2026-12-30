@@ -13,6 +13,8 @@ export interface Programa {
   h: number;
   /** Ya abierta, el ícono solo la trae al frente: no la arma de nuevo (Ritmos perdería el ritmo). */
   queda?: boolean;
+  /** Se ve con candado y no se abre (para habilitarlo, se saca de la lista de main.ts). */
+  bloqueado?: boolean;
   /** Arma el contenido. Lo que devuelve corre al cerrar. `resto` es lo que sigue en la dirección (#/raro/<resto>). */
   abrir(cuerpo: HTMLElement, v: Ventana, resto: string): (() => void) | void;
 }

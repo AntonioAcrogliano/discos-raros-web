@@ -1,3 +1,4 @@
+import { anotarSigue, queSigue } from './youtube';
 import type { Raro, SetInfo } from '../shared/look';
 import { type PistaData, fetchPista, fetchSets } from './api';
 import { createBoilerRoom } from './scenes/boiler';
@@ -50,7 +51,14 @@ async function main() {
   stage.start();
   // El último set se pone apenas llega la lista, en silencio (el navegador no deja otra cosa
   // antes del primer click): así al apretar PRESS START ya se lo escucha desde la vereda.
-  void sets.then((list) => list[0] && room.play(list[0], list));
+  // Si venía sonando un set en el escritorio, sigue el mismo por donde iba (y al volver, igual).
+  const venia = queSigue();
+  void sets.then((list) => {
+    const s = list.find((x) => x.id === venia?.id);
+    if (s) room.play(s, list, venia!.t);
+    else if (list[0]) room.play(list[0], list);
+  });
+  addEventListener('pagehide', () => { const s = room.playing(); if (s && room.isPlaying()) anotarSigue(s.id, room.time()); });
 
   // Solo en desarrollo: ?autostart saltea el PRESS START (para sacar capturas automáticas).
   if (import.meta.env.DEV && location.search.includes('autostart')) setTimeout(() => document.querySelector<HTMLElement>('.press-start')?.click(), 300);

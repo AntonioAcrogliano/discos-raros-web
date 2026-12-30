@@ -7,12 +7,13 @@
  *   npm run luces                       los sets de la lista que todavía no tienen archivo
  *   npm run luces -- <id o link>…       esos sets (los rehace si ya estaban)
  *   npm run luces -- <id> --archivo set.wav   desde un archivo de audio, sin bajar nada
+ *   npm run luces -- --entradas         solo rehace src/entradas.json (dónde entra la música)
  *   --bpm 140                           tempo aproximado, si el del género no le pega
  *
  * Necesita ffmpeg, y yt-dlp para bajar el audio de YouTube.
  */
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -219,10 +220,52 @@ export async function analyze(file, bpm) {
   return { buf: pack(env, times), seconds: env[0].length / RATE, times, info: `${at(0.5)} BPM (entre ${at(0.98)} y ${at(0.02)}), ${times.length} beats` };
 }
 
+// --- Dónde entra la música -----------------------------------------------------------------
+
+/**
+ * Los sets arrancan con Discos y Raros hablando. Mientras hablan casi no hay graves: la música
+ * entra donde el bombo se planta y se queda. Devuelve ese beat (en segundos) y el tempo de ahí
+ * en adelante, o null si en los primeros tres minutos no se nota.
+ */
+export function entrada(buf) {
+  const frames = buf.readUInt32LE(8), count = buf.readUInt32LE(12), at = 16 + count * 4;
+  const bajo = (f) => buf[at + f * 3], FUERTE = 150;
+  const segundo = (s) => {
+    let m = 0;
+    for (let f = s * FPS; f < Math.min(frames, (s + 1) * FPS); f++) m = Math.max(m, bajo(f));
+    return m >= FUERTE;
+  };
+  const beat = (i) => buf.readUInt32LE(16 + i * 4) / 1000;
+  for (let s = 0; s < Math.min(200, frames / FPS - 24); s++) {
+    if (!segundo(s)) continue;
+    let van = 0;
+    for (let k = 0; k < 24; k++) van += segundo(s + k) ? 1 : 0;
+    if (van < 20) continue;
+    let f = s * FPS;
+    while (bajo(f) < FUERTE) f++;
+    let i = 0;
+    while (i < count - 65 && beat(i + 1) <= f / FPS + 0.1) i++;
+    const largos = Array.from({ length: 64 }, (_, k) => beat(i + k + 1) - beat(i + k)).sort((a, b) => a - b);
+    return { t: Math.round(beat(i) * 10) / 10, bpm: Math.round(60 / largos[32]) };
+  }
+  return null;
+}
+
+/** Junta las entradas de todos los sets analizados: las usan el reproductor del escritorio y el boliche. */
+function anotarEntradas() {
+  const todas = {};
+  for (const f of readdirSync(OUT).filter((x) => x.endsWith('.bin')).sort()) {
+    const e = entrada(readFileSync(join(OUT, f)));
+    if (e) todas[f.slice(0, -4)] = [e.t, e.bpm];
+  }
+  const lineas = Object.entries(todas).map(([id, e]) => `  ${JSON.stringify(id)}: ${JSON.stringify(e)}`);
+  writeFileSync(join(OUT, '..', '..', 'src', 'entradas.json'), `{\n${lineas.join(',\n')}\n}\n`);
+}
+
 // --- Línea de comandos ---------------------------------------------------------------------
 
 function download(id, dir) {
-  const r = spawnSync('yt-dlp', ['-f', 'bestaudio', '--no-playlist', '-o', join(dir, `${id}.%(ext)s`), `https://www.youtube.com/watch?v=${id}`], { stdio: 'inherit' });
+  const r = spawnSync('yt-dlp', ['--js-runtimes', 'node', '-f', 'bestaudio', '--no-playlist', '-o', join(dir, `${id}.%(ext)s`), `https://www.youtube.com/watch?v=${id}`], { stdio: 'inherit' });
   const file = readdirSync(dir).find((f) => f.startsWith(`${id}.`));
   if (r.status !== 0 || !file) throw new Error('yt-dlp no pudo bajar el audio');
   return join(dir, file);
@@ -230,9 +273,10 @@ function download(id, dir) {
 
 async function main() {
   const args = process.argv.slice(2), ids = [];
-  let file = null, bpm = 0;
+  let file = null, bpm = 0, soloEntradas = false;
   for (let i = 0; i < args.length; i++) {
     if (args[i] === '--archivo') file = args[++i];
+    else if (args[i] === '--entradas') soloEntradas = true;
     else if (args[i] === '--bpm') bpm = Number(args[++i]);
     else {
       const id = /(?:v=|youtu\.be\/|^)([\w-]{11})(?:[&?#]|$)/.exec(args[i])?.[1];
@@ -242,6 +286,7 @@ async function main() {
   }
   if (file && ids.length !== 1) throw new Error('Con --archivo va un solo id: el del video al que corresponde el audio');
   mkdirSync(OUT, { recursive: true });
+  if (soloEntradas) return anotarEntradas();
   const sets = await getSets();
   // Sin ids: todos los de la lista a los que les falte el archivo.
   const todo = ids.length ? ids : sets.map((s) => s.id).filter((id) => !existsSync(join(OUT, `${id}.bin`)));
@@ -266,6 +311,7 @@ async function main() {
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+  anotarEntradas();
   if (failed) process.exitCode = 1;
 }
 

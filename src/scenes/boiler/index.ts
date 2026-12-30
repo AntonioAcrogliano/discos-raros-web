@@ -11,6 +11,7 @@ import { buildSotano } from './sotano';
 import { loadGlbRig } from '../../characters/glbRig';
 import { buildPlaceholderDjs, makeDjs } from './djs';
 import { Luces } from './luces';
+import { entradaDe } from '../../youtube';
 import { Tele } from './tele';
 
 /** La luz de la calle (vereda y patio): de noche, tirando a violeta. Adentro manda `club.light`, que es la misma pero late con el bombo. */
@@ -50,10 +51,13 @@ export interface BoilerRoom {
   /** En el creador: para dónde mira el personaje (null = gira solo). */
   setSpin(yaw: number | null): void;
   /** Pone un set en la tele y la pista baila a su BPM. */
-  play(set: SetInfo, playlist?: SetInfo[]): void;
+  /** `desde`: en qué segundo arranca (si no se dice, donde entra la música). */
+  play(set: SetInfo, playlist?: SetInfo[], desde?: number): void;
   playing(): SetInfo | null;
   /** ¿Está sonando? */
   isPlaying(): boolean;
+  /** Por qué segundo va el set. */
+  time(): number;
   /** Prende el sonido del set. Hay que llamarlo adentro del primer click (PRESS START): en iPhone, después ya no deja. */
   unlockSound(): void;
   /** El raro del visitante hace algo en la pista (1 pucho, 2 agua, 3 saludo, 4 salto, 5 pasti). */
@@ -856,7 +860,7 @@ export function createBoilerRoom(stage: PSXStage): BoilerRoom {
         window.addEventListener('keydown', hurry);
       });
     },
-    play(set, list) {
+    play(set, list, desde) {
       if (list) playlist = list;
       if (waiting(set)) {
         // Hasta que arranque suena el último que ya se puede ver, y a la hora justa entra el estreno.
@@ -870,7 +874,7 @@ export function createBoilerRoom(stage: PSXStage): BoilerRoom {
       bpm = set.bpm;
       luces.load(set.id);
       room.onNowPlaying?.(set);
-      void tele.play(set.id);
+      void tele.play(set.id, desde ?? entradaDe(set.id));
     },
     unlockSound: () => tele.enableSound(),
     canVolume: !fixedVolume,
@@ -901,6 +905,7 @@ export function createBoilerRoom(stage: PSXStage): BoilerRoom {
       look.idle = 0;
     },
     isPlaying: () => tele.playing,
+    time: () => tele.time,
     playing: () => current,
     drawOverlay(ctx, w, h, t) {
       if (mode === 'pelea') return room.takeover?.drawOverlay(ctx, w, h, t);

@@ -1,4 +1,5 @@
 import { KITS } from './kits';
+import { musica } from './musica';
 import { audioNow, drum, loadSounds, unlockAudio } from '../style-kit/sfx';
 import { type Ventana, h } from './ventanas';
 
@@ -129,6 +130,7 @@ export function abrirRitmos(cuerpo: HTMLElement, _v: Ventana, resto: string) {
   };
   const arrancar = async () => {
     unlockAudio();
+    musica.ceder('ritmos', () => parar());
     sonando = true;
     ver();
     const bajo = await loadSounds(archivo());
@@ -148,6 +150,7 @@ export function abrirRitmos(cuerpo: HTMLElement, _v: Ventana, resto: string) {
     colas.clear();
     reloj = 0;
     sonando = false;
+    musica.devolver('ritmos');
     teclas.forEach((b) => b.classList.remove('ahora'));
     ver();
   };

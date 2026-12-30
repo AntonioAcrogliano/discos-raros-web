@@ -1,10 +1,11 @@
 import { audioNow, drum, loadSounds } from '../../style-kit/sfx';
 import { KITS } from '../kits';
+import { musica } from '../musica';
 
 /** En qué orden entran las pistas del kit: bombo, hat, palmas, bajo, platillo, acorde, caja y efecto. */
 const ENTRAN = [0, 3, 2, 5, 4, 6, 1, 7];
 /** Si ya hay música en el escritorio (un set o Ritmos), el juego baila eso y no pone la suya. */
-const yaSuena = () => document.querySelector('.p-sets iframe') !== null || document.documentElement.style.getPropertyValue('--pulso') !== '';
+const yaSuena = () => musica.sonando || document.querySelector('.p-sets iframe') !== null || document.documentElement.style.getPropertyValue('--pulso') !== '';
 
 /** La música de un juego: un kit de Ritmos al que le van entrando instrumentos. El reloj (en beats) lo lleva el juego. */
 export class Tema {

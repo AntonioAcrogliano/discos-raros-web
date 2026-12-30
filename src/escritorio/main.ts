@@ -7,6 +7,8 @@ import './escritorio.css';
 import { FOTOS } from './fotos';
 import { montarPaint } from './paint';
 import { abrirPerfil, abrirRaros } from './raros';
+import { musica } from './musica';
+import { montarReproductor } from './reproductor';
 import { abrirRitmos } from './ritmos';
 import { abrirRecords } from './records';
 import { soltarRaros } from './sueltos';
@@ -43,6 +45,7 @@ function abrirSets(cuerpo: HTMLElement, _v: unknown, cual: string) {
     titulo.textContent = `#${s.number} ${s.name}`;
     yt.href = s.url;
     lista.querySelectorAll<HTMLElement>('.set').forEach((b) => b.classList.toggle('on', b.dataset.id === s.id));
+    if (sonar) musica.ceder('sets', () => poner(s, false));
     if (sonar) pantalla.replaceChildren(h('iframe', { src: `https://www.youtube.com/embed/${s.id}?autoplay=1&playsinline=1&rel=0`, title: s.title, allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen', allowFullscreen: true }));
     else pantalla.replaceChildren(h('button', { type: 'button', className: 'play', 'aria-label': `Poner ${s.name}`, onclick: () => poner(s, true) }, h('img', { src: s.thumb.replace(/\/(mq|sd)default/, '/hqdefault'), alt: '' }), h('i')));
   };
@@ -71,7 +74,7 @@ function abrirSets(cuerpo: HTMLElement, _v: unknown, cual: string) {
     poner(pedido ?? l.find((s) => !s.startsAt || Date.parse(s.startsAt) < Date.now()) ?? l[0], Boolean(pedido));
   };
   void sets(llegaron).then(llegaron);
-  return () => { cerrado = true; };
+  return () => { cerrado = true; musica.devolver('sets'); };
 }
 
 // --- Fotos ------------------------------------------------------------------------------------
@@ -157,15 +160,21 @@ const aparte = (traer: () => Promise<Programa['abrir']>): Programa['abrir'] => (
   probar();
   return () => { cerrado = true; cortar?.(); };
 };
+/** Los que traen su música: mientras están abiertos, el reproductor espera. */
+const conMusica = (abrir: Programa['abrir']): Programa['abrir'] => (c, v, resto) => {
+  musica.ceder('juego');
+  const fin = abrir(c, v, resto);
+  return () => { fin?.(); musica.devolver('juego'); };
+};
 const JUEGOS = [
   p('patova', 'Patova', 'patova', 420, 600, aparte(() => import('./juegos/patova').then((m) => m.abrirPatova))),
-  p('trencito', 'Trencito', 'trencito', 640, 560, aparte(() => import('./juegos/trencito').then((m) => m.abrirTrencito))),
-  p('pinball', 'Pinball', 'pinball', 430, 700, aparte(() => import('./juegos/pinball').then((m) => m.abrirPinball))),
+  p('trencito', 'Trencito', 'trencito', 640, 560, conMusica(aparte(() => import('./juegos/trencito').then((m) => m.abrirTrencito)))),
+  p('pinball', 'Pinball', 'pinball', 430, 700, conMusica(aparte(() => import('./juegos/pinball').then((m) => m.abrirPinball)))),
   p('buscararos', 'Buscararos', 'buscararos', 420, 560, aparte(() => import('./juegos/buscararos').then((m) => m.abrirBuscararos))),
 ];
 const PROGRAMAS = [
   { ...p('sets', 'Sets', 'sets', 860, 560, abrirSets), queda: true },
-  p('fotos', 'Fechas', 'fotos', 700, 520, abrirFotos),
+  { ...p('fotos', 'Fechas', 'fotos', 700, 520, abrirFotos), bloqueado: true },
   p('crear', 'Tu raro', 'raro', 780, 580, aparte(() => import('./crear').then((m) => (c) => m.abrirCrear(c, aBoliche)))),
   p('raros', 'Raros', 'perfil', 700, 540, abrirRaros),
   p('chat', 'Chat', 'chat', 420, 520, abrirChat),
@@ -185,7 +194,21 @@ if (ANTES[location.hash]) history.replaceState(null, '', ANTES[location.hash]);
 
 // --- No tocar -----------------------------------------------------------------------------------
 const errores = h('div', { className: 'errores' });
-const QUEJAS = ['El vecino está golpeando la pared.', 'Música no apta para todo público.', 'Se perdió el piluso.', 'El bombo no responde.', 'Te dije que no tocaras.', 'Raros.dll realizó una operación rara.'];
+/** Un cartel de error de los de antes. */
+const cartelito = (barra: string, texto: string, cerrar: (e: Event) => void, ...botones: HTMLElement[]) => h('div', { className: 'error', role: 'alertdialog', 'aria-label': texto }, h('header', { className: 'barra' }, h('span', { className: 'txt' }, barra), h('button', { type: 'button', className: 'ctl x', 'aria-label': 'Cerrar', onclick: cerrar })),
+  h('p', {}, h('i'), texto), h('div', {}, ...botones));
+/** Lo que todavía no se puede abrir. */
+function bloqueado(x: Programa) {
+  sfx.error();
+  errores.querySelector('.candado')?.remove();
+  const cerrar = () => v.remove(), v = cartelito(x.titulo, 'Todavía está bloqueado.', cerrar, h('button', { type: 'button', className: 'xp', onclick: cerrar }, 'Aceptar'));
+  v.classList.add('candado');
+  v.style.left = 'calc(50% - 140px)';
+  v.style.top = '34%';
+  errores.append(v);
+  v.querySelector<HTMLElement>('.xp')!.focus({ preventScroll: true });
+}
+const abrir = (x: { id: string }) => () => ((x as Programa).bloqueado ? bloqueado(x as Programa) : ir(x.id));
 let toques = 0;
 function noTocar() {
   const tanda = Math.min(12, 1 + toques * 3), x0 = Math.random() * 0.4, y0 = 0.08 + Math.random() * 0.2;
@@ -193,8 +216,7 @@ function noTocar() {
   for (let i = 0; i < tanda; i++) setTimeout(() => {
     sfx.error(i);
     const cerrar = (e: Event) => { e.stopPropagation(); toques > 4 ? (errores.replaceChildren(), (toques = 0)) : v.remove(); };
-    const v = h('div', { className: 'error', role: 'alertdialog', 'aria-label': 'Error' }, h('header', { className: 'barra' }, h('span', { className: 'txt' }, 'discosraros.exe'), h('button', { type: 'button', className: 'ctl x', 'aria-label': 'Cerrar', onclick: cerrar })),
-      h('p', {}, h('i'), QUEJAS[(toques - 1 + i) % QUEJAS.length]), h('div', {}, h('button', { type: 'button', className: 'xp', onclick: cerrar }, 'Aceptar'), h('button', { type: 'button', className: 'xp', onclick: noTocar }, 'Subir volumen')));
+    const v = cartelito('discosraros.exe', 'DISCOS RAROS', cerrar, h('button', { type: 'button', className: 'xp', onclick: cerrar }, 'Discos'), h('button', { type: 'button', className: 'xp', onclick: noTocar }, 'Raros'));
     v.style.left = `min(${x0 * 100}vw + ${i * 16}px, 100vw - 292px)`;
     v.style.top = `min(${y0 * 100}vh + ${i * 22}px, 100vh - 190px)`;
     errores.append(v);
@@ -202,16 +224,16 @@ function noTocar() {
 }
 
 // --- El escritorio --------------------------------------------------------------------------------
-const icono = (n: string, dibujo: string, run: () => void) => h('button', { type: 'button', className: 'icono', onclick: run }, img(dibujo), h('span', {}, n));
+const icono = (n: string, dibujo: string, run: () => void, candado = false) => h('button', { type: 'button', className: `icono${candado ? ' con-candado' : ''}`, onclick: run }, img(dibujo), h('span', {}, n));
 const cuantos = h('small');
 const boliche = h('button', { type: 'button', className: 'boliche', onclick: () => aBoliche() }, img('local', { alt: '' }), h('span', {}, 'BOLICHE.EXE', cuantos));
 const duo = h('button', { type: 'button', className: 'duo', 'aria-label': 'Quiénes son Discos y Raros', onclick: () => ir('info') }, h('i', { className: 'baila d' }, h('b')), h('i', { className: 'baila r' }, h('b')));
 
 const menu = h('nav', { className: 'menu', hidden: true });
 const quien = h('button', { type: 'button', className: 'quien-menu', onclick: () => ir(datos.mine ? `raro/${datos.mine.id}` : 'crear') });
-const apagado = h('button', { type: 'button', className: 'apagado', 'aria-label': 'Prender', hidden: true, onclick: () => { sfx.on(); apagado.hidden = true; } }, 'Tocá para prender');
-menu.append(quien, h('div', { className: 'menu-lista' }, h('button', { type: 'button', className: 'destacado', onclick: () => aBoliche() }, img('boliche'), 'Boliche'), ...[...VISIBLES, PAINT].map((x) => h('button', { type: 'button', onclick: () => ir(x.id) }, img(x.icono), x.titulo))),
-  h('footer', {}, ...REDES.map((r) => externo(r.href, r.cls, deRed(r.name))), h('button', { type: 'button', onclick: () => { sfx.off(); apagado.hidden = false; } }, 'Apagar')));
+const apagado = h('button', { type: 'button', className: 'apagado', 'aria-label': 'Prender', hidden: true, onclick: () => { sfx.on(); apagado.hidden = true; wmp.prender(); } }, 'Tocá para prender');
+menu.append(quien, h('div', { className: 'menu-lista' }, h('button', { type: 'button', className: 'destacado', onclick: () => aBoliche() }, img('boliche'), 'Boliche'), ...[...VISIBLES, PAINT].map((x) => h('button', { type: 'button', className: 'bloqueado' in x ? 'con-candado' : '', onclick: abrir(x) }, img(x.icono), x.titulo))),
+  h('footer', {}, ...REDES.map((r) => externo(r.href, r.cls, deRed(r.name))), h('button', { type: 'button', onclick: () => { sfx.off(); wmp.apagar(); apagado.hidden = false; } }, 'Apagar')));
 const inicio = h('button', { type: 'button', className: 'inicio', 'aria-expanded': 'false', onclick: () => { sfx.select(); abrirMenu(Boolean(menu.hidden)); } }, h('img', { src: '/escritorio/chat.webp', alt: '' }), 'Inicio');
 const abrirMenu = (si: boolean) => {
   menu.hidden = !si;
@@ -219,7 +241,8 @@ const abrirMenu = (si: boolean) => {
 };
 document.addEventListener('click', (e) => { if (!inicio.contains(e.target as Node)) abrirMenu(false); });
 const hora = h('time');
-const parlante = h('button', { type: 'button', className: 'parlante', onclick: () => { sonido.poner(!sonido.mudo); verSonido(); sfx.select(); } });
+const wmp = montarReproductor();
+const parlante = h('button', { type: 'button', className: 'parlante', onclick: () => { sonido.poner(!sonido.mudo); wmp.mudo(); verSonido(); sfx.select(); } });
 const verSonido = () => {
   parlante.classList.toggle('mudo', sonido.mudo);
   parlante.setAttribute('aria-label', sonido.mudo ? 'Prender los sonidos' : 'Apagar los sonidos');
@@ -238,12 +261,12 @@ saludar();
 void pista();
 
 const fondo = h('main', { className: 'fondo' }, h('h1', {}, 'Discos Raros'), boliche, duo,
-    h('div', { className: 'iconos' }, ...[...VISIBLES, PAINT].map((x) => icono(x.titulo, x.icono, () => ir(x.id))), icono('No tocar', 'notocar', noTocar)));
-document.body.append(fondo, montarPaint(fondo), capa, errores, menu, h('div', { className: 'taskbar' }, inicio, tareas, h('div', { className: 'bandeja' }, parlante, hora)), apagado, h('div', { className: 'telon' }));
+    h('div', { className: 'iconos' }, ...[...VISIBLES, PAINT].map((x) => icono(x.titulo, x.icono, abrir(x), 'bloqueado' in x)), icono('No tocar', 'notocar', noTocar)));
+document.body.append(fondo, montarPaint(fondo), wmp.caja, capa, errores, menu, h('div', { className: 'taskbar' }, inicio, tareas, h('div', { className: 'bandeja' }, wmp.nota, parlante, hora)), apagado, h('div', { className: 'telon' }));
 // El cartel del boliche no ataja los toques (abajo suele haber un raro): si no había nadie, entra.
 fondo.addEventListener('click', (e) => {
   const c = boliche.querySelector('span')!.getBoundingClientRect();
   if (e.target === fondo && e.clientX > c.left && e.clientX < c.right && e.clientY > c.top && e.clientY < c.bottom) aBoliche();
 });
-arrancar(PROGRAMAS);
+arrancar(PROGRAMAS.filter((x) => !('bloqueado' in x)));
 void soltarRaros(fondo, boliche);
