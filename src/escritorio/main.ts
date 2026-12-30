@@ -133,7 +133,7 @@ function abrirJuegos(cuerpo: HTMLElement) {
   cuerpo.append(juego('pelea', 'Discos vs Raros', () => aBoliche('?directo#/pelea')), juego('futbol', 'Cabezazos', () => aBoliche('?directo#/futbol')), ...JUEGOS.map((j) => juego(j.id, j.titulo, () => ir(j.id))), h('button', { type: 'button', className: 'juego a-records', onclick: () => ir('records') }, img('records'), h('b', {}, 'Récords')));
 }
 function abrirInfo(cuerpo: HTMLElement) {
-  cuerpo.append(h('div', { className: 'duo-info' }, h('i', { className: 'baila d' }), h('i', { className: 'baila r' })),
+  cuerpo.append(h('div', { className: 'duo-info' }, h('i', { className: 'baila d' }, h('b')), h('i', { className: 'baila r' }, h('b'))),
     h('div', { className: 'sobre' }, h('h2', {}, 'Discos y Raros'), h('p', {}, 'Dos DJs. Un set nuevo por semana.'),
       h('div', { className: 'botones' }, ...REDES.map((r) => externo(r.href, `xp ${r.cls}`, deRed(r.name))), externo('https://ig.me/m/discosraros.arg', 'xp fuerte', 'Escribinos'))));
 }
@@ -196,7 +196,7 @@ function noTocar() {
 const icono = (n: string, dibujo: string, run: () => void) => h('button', { type: 'button', className: 'icono', onclick: run }, img(dibujo), h('span', {}, n));
 const cuantos = h('small');
 const boliche = h('button', { type: 'button', className: 'boliche', onclick: () => aBoliche() }, img('local', { alt: '' }), h('span', {}, 'BOLICHE.EXE', cuantos));
-const duo = h('button', { type: 'button', className: 'duo', 'aria-label': 'Quiénes son Discos y Raros', onclick: () => ir('info') }, h('i', { className: 'baila d' }), h('i', { className: 'baila r' }));
+const duo = h('button', { type: 'button', className: 'duo', 'aria-label': 'Quiénes son Discos y Raros', onclick: () => ir('info') }, h('i', { className: 'baila d' }, h('b')), h('i', { className: 'baila r' }, h('b')));
 
 const menu = h('nav', { className: 'menu', hidden: true });
 const quien = h('button', { type: 'button', className: 'quien-menu', onclick: () => ir(datos.mine ? `raro/${datos.mine.id}` : 'crear') });

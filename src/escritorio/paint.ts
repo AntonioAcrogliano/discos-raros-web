@@ -108,7 +108,7 @@ export function montarPaint(fondo: HTMLElement) {
     x.imageSmoothingEnabled = false;
     x.drawImage(lienzo, 0, 0, c.width, c.height);
     for (const s of fondo.querySelectorAll('.suelto:not(.adentro) .cuadro')) poner(s.querySelector('canvas')!, s, 0, 0, 120, 150);
-    for (const b of fondo.querySelectorAll('.duo .baila')) poner(await cargar(deCss(b)), b, 0, 0, 300, 460);
+    for (const b of fondo.querySelectorAll('.duo .baila b')) poner(await cargar(deCss(b)), b, 0, 0, 420, 460);
     const blob = await new Promise<Blob | null>((ok) => c.toBlob(ok, 'image/png'));
     if (!blob) return;
     const archivo = new File([blob], 'discosraros.png', { type: 'image/png' });
