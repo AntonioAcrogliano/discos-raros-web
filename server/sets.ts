@@ -202,6 +202,9 @@ export async function getSets(): Promise<SetInfo[]> {
       // La página no trae fechas: se completan con las que ya se conocían.
       const known = new Map([...(cache?.sets ?? []), ...snapshot()].map((s) => [s.id, s.published]));
       for (const s of sets) s.published ||= known.get(s.id) ?? '';
+      // El feed trae solo los últimos videos (y varios son shorts): los sets más viejos salen de la lista guardada.
+      const estan = new Set(sets.map((s) => s.id)), viejo = Math.min(...sets.map((s) => parseFloat(s.number) || 0));
+      sets.push(...snapshot().filter((s) => !estan.has(s.id) && parseFloat(s.number) <= viejo));
       await addPremieres(sets, portada);
       await markUpcoming(sets);
       cache = { at: Date.now(), sets, live: true };
