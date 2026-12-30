@@ -1,6 +1,6 @@
-import { audioLive, audioNow, drum, gameSound, loadSounds, unlockAudio } from '../../style-kit/sfx';
-import { KITS } from '../kits';
+import { audioLive, audioNow, gameSound, loadSounds, unlockAudio } from '../../style-kit/sfx';
 import { type Ventana, h } from '../ventanas';
+import { Tema } from './tema';
 import { type Actor, alFrente, cartel, esMia, final, pintarRaro, reparto, tuRecord } from './comun';
 
 /**
@@ -9,8 +9,6 @@ import { type Actor, alFrente, cartel, esMia, final, pintarRaro, reparto, tuReco
  * del kit. Los bordes no matan (se sale de un lado y se entra por el otro); el tren y los parlantes, sí.
  */
 type Punto = { x: number; y: number };
-/** En qué orden entran las pistas del kit: bombo, hat, palmas, bajo, platillo, acorde, caja y efecto. */
-const ENTRAN = [0, 3, 2, 5, 4, 6, 1, 7];
 const LUCES = ['#ff004a', '#ffe600', '#00a860', '#ff8fd0', '#4fd0ff', '#8a3ab0'];
 const FLECHAS: Record<string, Punto> = { ArrowUp: { x: 0, y: -1 }, ArrowDown: { x: 0, y: 1 }, ArrowLeft: { x: -1, y: 0 }, ArrowRight: { x: 1, y: 0 }, w: { x: 0, y: -1 }, s: { x: 0, y: 1 }, a: { x: -1, y: 0 }, d: { x: 1, y: 0 } };
 
@@ -25,7 +23,8 @@ export function abrirTrencito(cuerpo: HTMLElement, _v: Ventana) {
   let tren: Punto[] = [], antes: Punto[] = [], gente: Actor[] = [], dir: Punto = { x: 1, y: 0 }, cola: Punto[] = [];
   let espera: (Punto & { a: Actor }) | null = null, parlantes: (Punto & { desde: number })[] = [], salto = -9;
   // El reloj: todo va en beats. Con sonido lo manda el reloj del audio; si no, el de la pantalla.
-  let beat = 0, pasos = 0, nota = 0, bpm = 120, kit = KITS[0], relojAntes = 0, conAudio = false, bajo: ((t: number) => void) | null = null;
+  let beat = 0, pasos = 0, bpm = 120, relojAntes = 0, conAudio = false;
+  const tema = new Tema();
 
   const medir = () => {
     const w = pista.clientWidth, alto = pista.clientHeight, dpr = Math.min(2, devicePixelRatio || 1);
@@ -76,11 +75,9 @@ export function abrirTrencito(cuerpo: HTMLElement, _v: Ventana) {
     cola = [];
     parlantes = [];
     salto = -9;
-    beat = pasos = nota = 0;
-    kit = KITS[Math.floor(Math.random() * KITS.length)];
+    beat = pasos = 0;
     // Arranca caminable en cualquier género; el DnB y el hardcore no salen disparados.
-    bpm = Math.max(112, Math.min(140, kit.bpm));
-    void loadSounds(kit.archivo as `kit-${string}`);
+    bpm = Math.max(112, Math.min(140, tema.nuevo()));
     llega();
     cuantos.textContent = '0';
     mejor.textContent = tuRecord('trencito');
@@ -93,7 +90,7 @@ export function abrirTrencito(cuerpo: HTMLElement, _v: Ventana) {
     caida = performance.now();
     gameSound('choque');
     gameSound('pierde', 0.8);
-    bajo?.(audioNow());
+    tema.callar();
     const n = gente.length - 1;
     setTimeout(() => { if (!cerrado) pista.append(final('trencito', n, n === 1 ? '1 raro' : `${n} raros`, arrancar)); }, 900);
   };
@@ -124,23 +121,6 @@ export function abrirTrencito(cuerpo: HTMLElement, _v: Ventana) {
       if (p) { parlantes.push({ ...p, desde: beat }); gameSound('parlante'); }
     }
     llega();
-  };
-
-  /** Si ya hay música en el escritorio (un set o Ritmos), el tren baila eso y no pone la suya. */
-  const yaSuena = () => document.querySelector('.p-sets iframe') !== null || document.documentElement.style.getPropertyValue('--pulso') !== '';
-  /** Los golpes que vienen se anotan con el reloj del audio. */
-  const musica = () => {
-    const pistas = yaSuena() ? [] : ENTRAN.slice(0, 1 + Math.floor((gente.length - 1) / 2)), ya = audioNow();
-    for (; nota / 4 < beat + (0.14 * bpm) / 60; nota++) {
-      const p = nota % 16, c = Math.floor(nota / 16) % 4, cuando = ya + ((nota / 4 - beat) * 60) / bpm + (p % 2 ? (kit.swing * 15) / bpm : 0);
-      if (cuando < ya - 0.05) continue;
-      for (const i of pistas) {
-        if (kit.pasos[i][p] !== 'x') continue;
-        if (i === 5) bajo?.(cuando);
-        const corte = drum({ kit: kit.archivo as `kit-${string}`, donde: kit.donde[i], cuando, vol: kit.vol[i] * 0.8, tono: (i === 5 ? kit.notas[p] : i > 5 ? kit.tonos[p] : 0) + (i === 5 || i === 6 ? kit.vuelta[c] : 0), armonia: i >= 5, bombo: i === 0 });
-        if (i === 5) bajo = corte;
-      }
-    }
   };
 
   // --- Dibujo ---
@@ -225,7 +205,7 @@ export function abrirTrencito(cuerpo: HTMLElement, _v: Ventana) {
     if (estado !== 'choco') beat += (dt * bpm) / 60;
     if (estado === 'juega') {
       while (beat * 2 >= pasos && estado === 'juega') { pasos++; paso(); }
-      if (vivo && estado === 'juega') musica();
+      if (vivo && estado === 'juega') tema.tocar(beat, bpm, 1 + Math.floor((gente.length - 1) / 2));
     }
     dibujar();
   };

@@ -463,7 +463,7 @@ export function drum(g: Golpe): ((cuando: number) => void) | null {
 let acorde = 0;
 const sigue = () => ((acorde++ % 4) + 1) as 1 | 2 | 3 | 4;
 /** Con qué abre cada programa. Los demás, con el acorde que toque. */
-const ABRE: Record<string, Sound> = { sets: 'abreSets', fotos: 'abreFotos', crear: 'abreCrear', raros: 'abreRaros', chat: 'abreChat', juegos: 'abreJuegos', ritmos: 'abreRitmos', info: 'abreInfo', paint: 'abrePaint', records: 'abreRecords', patova: 'abrePatova', trencito: 'abreTrencito', buscararos: 'abreBuscararos' };
+const ABRE: Record<string, Sound> = { sets: 'abreSets', fotos: 'abreFotos', crear: 'abreCrear', raros: 'abreRaros', chat: 'abreChat', juegos: 'abreJuegos', ritmos: 'abreRitmos', info: 'abreInfo', paint: 'abrePaint', records: 'abreRecords', patova: 'abrePatova', trencito: 'abreTrencito', pinball: 'abrePinball', buscararos: 'abreBuscararos' };
 
 /** Un sonido de los juegos. */
 export const gameSound = (name: GameSound, vol = 1, rate?: number) => play(name, vol, rate);

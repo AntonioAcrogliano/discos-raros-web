@@ -4,6 +4,7 @@ import type { Raro } from './look.js';
 export const TABLAS = {
   patova: { nombre: 'Patova', menos: false, min: 1, max: 600, unidad: '' },
   trencito: { nombre: 'Trencito', menos: false, min: 1, max: 300, unidad: '' },
+  pinball: { nombre: 'Pinball', menos: false, min: 10, max: 2000000, unidad: '' },
   facil: { nombre: 'Buscararos fácil', menos: true, min: 2, max: 5999, unidad: ' s' },
   dificil: { nombre: 'Buscararos difícil', menos: true, min: 6, max: 5999, unidad: ' s' },
 } as const;

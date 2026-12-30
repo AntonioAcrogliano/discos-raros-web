@@ -315,6 +315,10 @@ html.escritorio, html.escritorio body { margin: 0; height: 100%; overflow: hidde
 .pistita { position: relative; flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
 .pistita canvas { flex: none; }
 
+/* Pinball */
+.p-pinball { display: flex; flex-direction: column; overflow: hidden; background: #0f0a1d; }
+.p-pinball .vidas { color: #dfe6f2; }
+
 /* Patova */
 .p-patova { display: flex; flex-direction: column; overflow: hidden; background: #15181f; }
 .vidas { margin-left: auto; color: #ff4a6e; font-size: 20px !important; letter-spacing: 3px; }

@@ -160,6 +160,7 @@ const aparte = (traer: () => Promise<Programa['abrir']>): Programa['abrir'] => (
 const JUEGOS = [
   p('patova', 'Patova', 'patova', 420, 600, aparte(() => import('./juegos/patova').then((m) => m.abrirPatova))),
   p('trencito', 'Trencito', 'trencito', 640, 560, aparte(() => import('./juegos/trencito').then((m) => m.abrirTrencito))),
+  p('pinball', 'Pinball', 'pinball', 430, 700, aparte(() => import('./juegos/pinball').then((m) => m.abrirPinball))),
   p('buscararos', 'Buscararos', 'buscararos', 420, 560, aparte(() => import('./juegos/buscararos').then((m) => m.abrirBuscararos))),
 ];
 const PROGRAMAS = [
@@ -168,7 +169,7 @@ const PROGRAMAS = [
   p('crear', 'Tu raro', 'raro', 780, 580, aparte(() => import('./crear').then((m) => (c) => m.abrirCrear(c, aBoliche)))),
   p('raros', 'Raros', 'perfil', 700, 540, abrirRaros),
   p('chat', 'Chat', 'chat', 420, 520, abrirChat),
-  p('juegos', 'Juegos', 'juegos', 640, 440, abrirJuegos),
+  p('juegos', 'Juegos', 'juegos', 640, 530, abrirJuegos),
   { ...p('ritmos', 'Ritmos', 'ritmos', 520, 420, abrirRitmos), queda: true },
   p('info', 'Discos Raros', 'info', 480, 420, abrirInfo),
   p('raro', 'Perfil', 'perfil', 600, 440, abrirPerfil),

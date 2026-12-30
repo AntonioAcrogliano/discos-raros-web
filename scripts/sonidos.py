@@ -184,6 +184,13 @@ def arranque(x, d):
     """La bandeja que toma velocidad (el freno al revés)."""
     t = T(d); pos = np.where(t < d * 0.55, t ** 2 / (2 * d * 0.55), t - d * 0.275); return np.interp(pos * SR, np.arange(len(x)), x, right=0)
 def tacho(d=0.14): return suma((0, 1, filtro(sum(seno(f, d) for f in (1430, 2210, 3170, 4480)), 'highpass', 900) * cae(d, 0.016, 0.0003)), (0, 0.6, clac(0.02, 3600)))
+def campanazo(n, d=0.4):
+    """La campana de un pinball viejo: el martillito y el metal."""
+    return suma((0, 0.9, sum(seno(nota(n) * m, d) * cae(d, 0.13 / m ** 0.6, 0.0004) / m ** 0.7 for m in (1, 2.76, 5.4))), (0, 0.6, clac(0.02, 2600)))
+def resorte(d=0.3):
+    """El resorte que se estira: un tono que sube temblando."""
+    t = T(d); f = 170 + 420 * (t / d) ** 1.5
+    return filtro(sierra(f, d) * (0.6 + 0.4 * np.sign(seno(38, d))), 'bandpass', [300, 3000]) * np.minimum(t / 0.02, 1) * np.minimum((d - t) / 0.02, 1)
 def nudillo(): return suma((0, 1, seno(300 * np.exp(-T(0.12) / 0.2), 0.12) * cae(0.12, 0.022, 0.0005)), (0, 0.8, clac(0.03, 1500, 0.005)), (0, 0.5, filtro(ruido(0.12), 'bandpass', [180, 900]) * cae(0.12, 0.018)))
 # Navegar toca una progresión: cada "elegir" y cada ventana cae en el acorde que sigue (la menor, fa, do, sol).
 VUELTA = (0, 3, 7, 12), (-4, 0, 3, 8), (-2, 3, 7, 10), (-5, -2, 2, 10)
@@ -225,6 +232,7 @@ MENU = {
     'abreRecords': (aire(suma((0, 0.8, ancho(VUELTA[1], 0.12, 0.06)), (0.12, 0.8, ancho(VUELTA[3], 0.12, 0.06)), (0.24, 1, ancho((0, 4, 7, 12), 0.6, 0.2, 9000)), (0.24, 0.5, platillo(0.7)), (0.24, 0.7, campanita(24, 0.6, 0.2))), 0.4, 0.4), -15.5),
     'abrePatova': (aire(suma((0, 1, nudillo()), (0.15, 1, nudillo()), (0.3, 1, nudillo()), (0.46, 0.5, servo(140, 90, 0.16))), 0.35, 0.45), -15),
     'abreTrencito': (aire(suma((0, 0.9, pito(0.16)), (0.2, 1, pito(0.42)), *[(0.1 + k * 0.13, 0.5, filtro(ruido(0.1), 'bandpass', [400, 2600]) * cae(0.1, 0.03, 0.008)) for k in range(4)]), 0.4, 0.4), -17),
+    'abrePinball': (aire(suma((0, 0.8, resorte(0.3)), (0.3, 0.9, campanazo(12)), (0.4, 0.9, campanazo(19)), (0.5, 1, campanazo(24))), 0.3, 0.4), -17),
     'abreBuscararos': (aire(suma(*[(k * 0.06, 0.8, pan(globito(f), p)) for k, (f, p) in enumerate(((520, -0.6), (660, 0.5), (590, -0.2), (880, 0.6), (1180, 0)))]), 0.3, 0.45), -18),
 }
 JUEGOS = {
@@ -258,6 +266,13 @@ JUEGOS = {
     'bandera': (suma((0, 1, clac(0.04, 1700, 0.007)), (0, 0.6, tom(260, 0.08)), (0.03, 0.5, filtro(ruido(0.09), 'bandpass', [1500, 6000]) * np.sin(np.pi * T(0.09) / 0.09))), -18),
     'boom': (aire(suma((0, 1, bombo(0.6, 44, 260, 0.2)), (0, 1, sucio(filtro(ruido(0.9), 'lowpass', 3200) * cae(0.9, 0.16), 2.5)), (0, 0.6, clac(0.05, 1500, 0.012)), (0.28, 0.8, lados(gente(1.1), gente(1.1)))), 0.5, 0.35), -11),
     'sube': (aire(suma((0, 0.9, fichin((12, 19), 0.045, 0.16)), (0, 0.6, grito(420, 640, 0.13))), 0.18, 0.3), -17),
+    # El pinball.
+    'paleta': (suma((0, 1, clac(0.04, 1500, 0.006)), (0, 0.7, tom(190, 0.07)), (0.012, 0.5, clac(0.02, 2900))), -19),
+    'tarima': (aire(suma((0, 0.8, campanazo(12, 0.3)), (0, 0.8, tom(170, 0.1)), (0, 0.4, stab((0, 7, 12), 0.12, 0.05))), 0.15, 0.3), -16),
+    'honda': (suma((0, 1, clac(0.05, 1900, 0.01)), (0, 0.8, tom(240, 0.1)), (0, 0.5, scratch(0.08, ida(0.2, 0.6)))), -16),
+    'letra': (aire(suma((0, 0.9, campanita(12, 0.3, 0.09)), (0, 0.4, clac(0.02, 3600))), 0.15, 0.3), -17),
+    'lanza': (aire(suma((0, 1, tom(140, 0.12)), (0, 0.9, clac(0.05, 1300, 0.01)), (0.01, 0.8, soplido(0.4, 600, 6000))), 0.15, 0.3), -16),
+    'multibola': (aire(suma(*[(k * 0.07, 0.8, pan(campanazo(n, 0.5), (-0.6, 0.6)[k % 2])) for k, n in enumerate((12, 15, 19, 24, 27, 31))], (0.42, 1, ancho((0, 3, 7, 12), 0.6, 0.25, 9000)), (0.42, 0.9, bombo()), (0.42, 0.7, lados(gente(1.2), gente(1.2)))), 0.4, 0.35), -13),
     'parlante': (suma((0, 1, tom(130, 0.18)), (0, 0.8, nudillo()), (0, 0.4, clac(0.04, 900, 0.01))), -17),
 }
 

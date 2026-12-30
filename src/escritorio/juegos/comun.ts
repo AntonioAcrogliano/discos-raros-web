@@ -5,10 +5,10 @@ import { anotar, miPuesto, mios, tabla } from '../records';
 import { sfx } from '../../style-kit/sfx';
 import { h, ir } from '../ventanas';
 
-/** Lo que comparten los juegos que se juegan adentro del escritorio (Buscararos, Trencito y Patova). */
+/** Lo que comparten los juegos que se juegan adentro del escritorio (Buscararos, Trencito, Patova y Pinball). */
 
 /** "Récord: 12", o nada si todavía no hay. */
-export const tuRecord = (t: Tabla) => (mios()[t] === undefined ? '' : `Récord: ${mios()[t]}${TABLAS[t].unidad}`);
+export const tuRecord = (t: Tabla) => (mios()[t] === undefined ? '' : `Récord: ${mios()[t]!.toLocaleString('es-AR')}${TABLAS[t].unidad}`);
 /** Anota el resultado y lo sube. Devuelve qué decir; si entró en la tabla de todos, avisa el puesto por `puesto`. */
 export function resultado(t: Tabla, puntos: number, puesto: (texto: string) => void) {
   const nuevo = anotar(t, puntos);

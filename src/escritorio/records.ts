@@ -47,7 +47,7 @@ export function abrirRecords(cuerpo: HTMLElement, _v: Ventana, resto: string) {
     if (!puestos) return;
     const t = TABLAS[cual], filas = puestos[cual], mio = mios()[cual];
     lista.replaceChildren(...filas.map(({ raro, puntos }, i) => h('li', { className: raro.id === datos.mine?.id ? 'mio' : '' },
-      h('button', { type: 'button', onclick: () => ir(`raro/${raro.id}`) }, h('i', {}, String(i + 1)), cara(validLook(raro.look)), h('span', {}, raro.name), h('b', {}, `${puntos}${t.unidad}`)))));
+      h('button', { type: 'button', onclick: () => ir(`raro/${raro.id}`) }, h('i', {}, String(i + 1)), cara(validLook(raro.look)), h('span', {}, raro.name), h('b', {}, `${puntos.toLocaleString('es-AR')}${t.unidad}`)))));
     if (!filas.length) lista.append(h('li', { className: 'cargando' }, 'Todavía no jugó nadie.'));
     pie.replaceChildren(
       ...(mio !== undefined && !miPuesto(puestos, cual) ? [h('span', {}, `Lo tuyo: ${mio}${t.unidad}`)] : []),
