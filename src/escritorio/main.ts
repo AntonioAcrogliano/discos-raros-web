@@ -127,7 +127,9 @@ function abrirChat(cuerpo: HTMLElement) {
 
 // --- Juegos y quiénes somos ---------------------------------------------------------------------
 function abrirJuegos(cuerpo: HTMLElement) {
-  cuerpo.append(...[['pelea', 'Discos vs Raros'], ['futbol', 'Cabezazos']].map(([id, n]) => h('button', { type: 'button', className: 'juego', onclick: () => aBoliche(`?directo#/${id}`) }, h('img', { src: `/escritorio/juego-${id}.webp`, alt: '' }), h('b', {}, n))));
+  // Los dos primeros se juegan en el patio del boliche (3D); los demás, en su ventana.
+  const juego = (id: string, n: string, run: () => void) => h('button', { type: 'button', className: 'juego', onclick: run }, h('img', { src: `/escritorio/juego-${id}.webp`, alt: '' }), h('b', {}, n));
+  cuerpo.append(juego('pelea', 'Discos vs Raros', () => aBoliche('?directo#/pelea')), juego('futbol', 'Cabezazos', () => aBoliche('?directo#/futbol')), ...JUEGOS.map((j) => juego(j.id, j.titulo, () => ir(j.id))));
 }
 function abrirInfo(cuerpo: HTMLElement) {
   cuerpo.append(h('div', { className: 'duo-info' }, h('i', { className: 'baila d' }), h('i', { className: 'baila r' })),
@@ -136,26 +138,34 @@ function abrirInfo(cuerpo: HTMLElement) {
 }
 
 const p = (id: string, titulo: string, icono: string, w: number, alto: number, abrir: Programa['abrir']): Programa => ({ id, titulo, icono, w, h: alto, abrir });
+/** Un programa que se baja recién al abrirlo. */
+const aparte = (traer: () => Promise<Programa['abrir']>): Programa['abrir'] => (c, v, resto) => {
+  let cortar: (() => void) | void, cerrado = false;
+  const probar = () => {
+    c.replaceChildren(h('p', { className: 'cargando' }, 'Cargando...'));
+    traer().then((abrir) => { if (!cerrado) { c.replaceChildren(); cortar = abrir(c, v, resto); } }).catch(() => { if (!cerrado) c.replaceChildren(noAnda(probar)); });
+  };
+  probar();
+  return () => { cerrado = true; cortar?.(); };
+};
+const JUEGOS = [
+  p('patova', 'Patova', 'patova', 420, 600, aparte(() => import('./juegos/patova').then((m) => m.abrirPatova))),
+  p('trencito', 'Trencito', 'trencito', 640, 560, aparte(() => import('./juegos/trencito').then((m) => m.abrirTrencito))),
+  p('buscararos', 'Buscararos', 'buscararos', 420, 560, aparte(() => import('./juegos/buscararos').then((m) => m.abrirBuscararos))),
+];
 const PROGRAMAS = [
   { ...p('sets', 'Sets', 'sets', 860, 560, abrirSets), queda: true },
   p('fotos', 'Fechas', 'fotos', 700, 520, abrirFotos),
-  p('crear', 'Tu raro', 'raro', 780, 580, (c) => {
-    let cortar = () => {}, cerrado = false;
-    const traer = () => {
-      c.replaceChildren(h('p', { className: 'cargando' }, 'Cargando...'));
-      import('./crear').then((m) => { if (!cerrado) cortar = m.abrirCrear(c, aBoliche); }, () => { if (!cerrado) c.replaceChildren(noAnda(traer)); });
-    };
-    traer();
-    return () => { cerrado = true; cortar(); };
-  }),
+  p('crear', 'Tu raro', 'raro', 780, 580, aparte(() => import('./crear').then((m) => (c) => m.abrirCrear(c, aBoliche)))),
   p('raros', 'Raros', 'perfil', 700, 540, abrirRaros),
   p('chat', 'Chat', 'chat', 420, 520, abrirChat),
-  p('juegos', 'Juegos', 'juegos', 600, 330, abrirJuegos),
+  p('juegos', 'Juegos', 'juegos', 640, 440, abrirJuegos),
   { ...p('ritmos', 'Ritmos', 'ritmos', 520, 420, abrirRitmos), queda: true },
   p('info', 'Discos Raros', 'info', 480, 420, abrirInfo),
   p('raro', 'Perfil', 'perfil', 600, 440, abrirPerfil),
+  ...JUEGOS,
 ];
-const VISIBLES = PROGRAMAS.filter((x) => x.id !== 'raro');
+const VISIBLES = PROGRAMAS.filter((x) => x.id !== 'raro' && !JUEGOS.includes(x));
 /** El Paint no es una ventana: se dibuja sobre el fondo (paint.ts), con su dirección (#/paint). */
 const PAINT = { id: 'paint', titulo: 'Paint', icono: 'paint' };
 // Las direcciones de antes, cuando todo vivía adentro del boliche.

@@ -80,9 +80,14 @@ export class Estudio {
     return () => {
       vivo = false;
       cancelAnimationFrame(id);
-      this.renderer.dispose();
-      this.renderer.forceContextLoss();
+      this.cerrar();
     };
+  }
+
+  /** Devuelve la placa de video: el navegador deja pocas abiertas a la vez. */
+  cerrar() {
+    this.renderer.dispose();
+    this.renderer.forceContextLoss();
   }
 }
 
