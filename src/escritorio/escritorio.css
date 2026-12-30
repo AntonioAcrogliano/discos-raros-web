@@ -25,13 +25,14 @@ html.escritorio, html.escritorio body { margin: 0; height: 100%; overflow: hidde
 .boliche small { display: block; font-weight: normal; font-size: 12px; }
 .boliche:hover img { filter: brightness(1.08) drop-shadow(0 6px 0 #0002); }
 .duo { z-index: 3; left: 0; right: 0; bottom: 1.5%; height: min(33vh, 74vw); display: flex; justify-content: space-between; pointer-events: none; }
-.baila { display: block; height: 100%; aspect-ratio: 300 / 460; background-size: 1600% 100%; animation: baila var(--pulso, 0.94s) steps(16) infinite; }
+/* Discos y Raros bailan en dos cuadros, uno por beat y cruzados: trabados a propósito, como un gif viejo */
+.baila { display: block; height: 100%; aspect-ratio: 300 / 460; background-size: 200% 100%; animation: baila var(--pulso, 0.94s) steps(2) infinite; }
 .duo .baila { pointer-events: auto; clip-path: inset(0 15%); }
-.baila.d { background-image: url(/escritorio/baile-d.webp); }
-.baila.r { background-image: url(/escritorio/baile-r.webp); }
+.baila.d { background-image: url(/escritorio/duo-d.webp); }
+.baila.r { background-image: url(/escritorio/duo-r.webp); animation-delay: calc(var(--pulso, 0.94s) / -2); }
 .duo .d { margin-left: -5vw; }
 .duo .r { margin-right: -5vw; }
-@keyframes baila { to { background-position-x: calc(100% * 16 / 15); } }
+@keyframes baila { to { background-position-x: 200%; } }
 
 /* Los raros sueltos por el pasto: cada uno es una tira de 16 cuadros parada sobre sus pies */
 .sueltos { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
