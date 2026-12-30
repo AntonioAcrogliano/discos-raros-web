@@ -25,7 +25,25 @@ export const pista = (): Promise<void> => (pedido ??= fetchPista()
   }));
 addEventListener('online', () => datos.fallo && void pista());
 
-export const sets = (): Promise<SetInfo[]> => fetchSets().catch(() => []);
+const SETS = 'dr-sets';
+/**
+ * Los sets. YouTube a veces tarda: mientras contesta, a los dos segundos van los de la última visita (o los
+ * que vienen con el sitio), y `alLlegar` avisa cuando están los de verdad.
+ */
+export async function sets(alLlegar?: (l: SetInfo[]) => void): Promise<SetInfo[]> {
+  const deVerdad = fetchSets().then((l) => {
+    try { localStorage.setItem(SETS, JSON.stringify(l)); } catch { /* sin lugar */ }
+    return l;
+  });
+  const pronto = await Promise.race([deVerdad.catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), 2000))]);
+  if (pronto?.length) return pronto;
+  deVerdad.then((l) => l.length && alLlegar?.(l)).catch(() => { /* quedan los guardados */ });
+  try {
+    const g = JSON.parse(localStorage.getItem(SETS) ?? '[]') as SetInfo[];
+    if (g.length && g.every((s) => s.id && s.name && s.thumb)) return g;
+  } catch { /* se usan los del sitio */ }
+  return import('../../server/sets').then((m) => m.snapshot()).catch(() => []);
+}
 
 export function guardado(raro: Raro, total: number) {
   datos.mine = raro;

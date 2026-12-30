@@ -94,10 +94,19 @@ export function parseChannelPage(html: string): SetInfo[] {
 }
 
 /**
- * Respaldo: los sets que había al 02/10/2026. Si YouTube no contesta por ningún lado, se
- * muestra esto. Conviene actualizarlo cada tanto (id, título, fecha de publicación).
+ * Respaldo: los sets que había al 30/12/2026. Si YouTube no contesta por ningún lado (o el
+ * escritorio se cansa de esperarlo), se muestra esto. Conviene actualizarlo cada tanto (id, título, fecha de publicación).
  */
 const SNAPSHOT: [string, string, string][] = [
+  ['5F2uskAkRkA', 'DISCOS RAROS #66 - PARENSE DE MANOS [UKG]', ''],
+  ['xjxRloKVz7Y', 'DISCOS RAROS #65 - VAYAN A LA KAIJV [DRUM AND BASS // DNB]', ''],
+  ['rX-6AiDyGac', 'DISCOS RAROS #64 - FELIZ CUMPLE DISCOS / MANIFESTACION [BREAKS // HARD TECHNO]', ''],
+  ['1Pvaix-C5BQ', 'DISCOS RAROS #63 - ENSALADA DE FRUTA DE RUIDO [BREAKS // DRUM AND BASS]', ''],
+  ['6mIraFNbBDo', 'DISCOS RAROS #62 - ESTO NO ES RIDDIM [RIDDIM]', ''],
+  ['oo9J0-vE5zw', 'DISCOS RAROS #61 - DISCOS RAROS FOREVER [DRUM AND BASS]', ''],
+  ['RB6EnPGDkQI', 'DISCOS RAROS #60 - CIRCOS RAROS [HOUSE]', ''],
+  ['ebwI6ayZcQ8', 'DISCOS RAROS #59 - DISCOS HARDCORES [HARD TECHNO]', ''],
+  ['fBzsGbAa91o', 'DISCOS RAROS #58 - DISCOS RARINHOS [FONK BRASILERO]', ''],
   ['JCVw93W2nsA', 'DISCOS RAROS #57 - NO TAN TRANQUI [DNB]', '2026-10-02T03:50:17+00:00'],
   ['7BrvtMATa8k', 'DISCOS RAROS #56 - DE NADA SIRVE [PSYTRANCE]', '2026-09-25T00:06:19+00:00'],
   ['byVcjC27sKA', 'DISCOS RAROS #55 - TRES ACORDLES [Drum and bass]', '2026-09-11T04:18:40+00:00'],
@@ -110,8 +119,17 @@ const SNAPSHOT: [string, string, string][] = [
   ['HQ4jykwE3uk', 'DISCOS RAROS #50.30 - ULTIMO ESFUERZO [HOUSE]', '2025-11-11T23:30:13+00:00'],
   ['ian4VKZPnhE', 'DISCOS RAROS #50.29 - FINALMENTE RAROS GANO UN ARAM  [RADIO LOS SANTOS]', '2025-11-07T23:30:30+00:00'],
   ['zOUy0tNb94Q', 'DISCOS RAROS #50.28 - COMPILADO DE ROCK NACIONAL VOL. 1  [ROCK NACIONAL]', '2025-11-04T23:30:31+00:00'],
+  ['0_a10DjgX6o', 'DISCOS RAROS #50.27 - TODO EL DISCO DE OKTUBRE SOLO QUE NUNCA PONEMOS JIJIJI [OKTUBRE]', ''],
+  ['t3rGizBq7Qo', 'DISCOS RAROS #50.26 - TUFI NOS DELEITA CON SU PYKE [AFTER]', ''],
+  ['bhMd2OQeht0', 'DISCOS RAROS #50.25 Ft. @el.armenio  - EL HERMANO MAYOR DE DISCOS RAROS [TECH HOUSE]', ''],
+  ['THobZ_rX7_U', 'DISCOS RAROS #50.24 - TIMBA TIMBA TIMBA DNB AAAAAAAA [DNB Y ALGO MAS]', ''],
+  ['Gu748DPJMzs', 'DISCOS RAROS #50.23 - BUSCAMINAS Y MAS TETRIS [TECH HOUSE]', ''],
+  ['CQ8mP0Lt05A', 'DISCOS RAROS #50.22 - LA CM NOS LLEVA A GAY [HITAZOS GAY]', ''],
+  ['sLEZ6lYf8zk', 'DISCOS RAROS #50.21 - RAROS NOS TELETRANSPORTA A  UN AFTER EN PINAR DE ROCHA  [GUARACHA/ALETEO]', ''],
+  ['R-9vN0qxZlU', 'DISCOS RAROS #50.20 - ROCK, TIMBA, AJEDREZ, TFT Y TETRIS  [TECH HOUSE]', ''],
+  ['ugU_KQyCna4', 'DISCOS RAROS #50.19 Ft. @julian.principe  - DJ BONDIOLA NOS MANDO A DORMIR  [JAZZ/FOLK]', ''],
 ];
-const snapshot = () => SNAPSHOT.map(([id, title, date]) => toSet(id, title, date)).filter((s): s is SetInfo => s !== null);
+export const snapshot = () => SNAPSHOT.map(([id, title, date]) => toSet(id, title, date)).filter((s): s is SetInfo => s !== null);
 
 async function get(url: string, headers: Record<string, string>) {
   const res = await fetch(url, { headers, signal: AbortSignal.timeout(8000) });
@@ -153,11 +171,11 @@ async function markUpcoming(sets: SetInfo[]) {
 }
 
 /** Suma adelante los sets de la portada que la lista no tiene y son más nuevos (los estrenos programados). */
-async function addPremieres(sets: SetInfo[]) {
+async function addPremieres(sets: SetInfo[], portada: Promise<string>) {
   try {
     const top = Math.max(0, ...sets.map((s) => parseFloat(s.number) || 0));
     const known = new Set(sets.map((s) => s.id));
-    const extra = parseChannelPage(await get(CHANNEL_HOME, BROWSER)).filter((s) => !known.has(s.id) && parseFloat(s.number) > top);
+    const extra = parseChannelPage(await portada).filter((s) => !known.has(s.id) && parseFloat(s.number) > top);
     extra.sort((a, b) => parseFloat(b.number) - parseFloat(a.number));
     sets.unshift(...extra);
   } catch (e) {
@@ -174,14 +192,17 @@ let cache: { at: number; sets: SetInfo[]; live: boolean } | null = null;
 /** Devuelve siempre una lista: la mejor que se pueda conseguir. `source` dice de dónde salió. */
 export async function getSets(): Promise<SetInfo[]> {
   if (cache && Date.now() - cache.at < (cache.live ? TTL_MS : RETRY_MS)) return cache.sets;
-  for (const [name, source] of [['feed', fromFeed], ['página del canal', fromPage]] as const) {
+  // Se piden las tres a la vez: si el feed no contesta, no hay que esperar otra vez desde cero.
+  const feed = fromFeed(), pagina = fromPage(), portada = get(CHANNEL_HOME, BROWSER);
+  for (const p of [feed, pagina, portada]) p.catch(() => { /* se mira más abajo */ });
+  for (const [name, source] of [['feed', feed], ['página del canal', pagina]] as const) {
     try {
-      const sets = await source();
+      const sets = await source;
       if (!sets.length) throw new Error('lista vacía');
       // La página no trae fechas: se completan con las que ya se conocían.
       const known = new Map([...(cache?.sets ?? []), ...snapshot()].map((s) => [s.id, s.published]));
       for (const s of sets) s.published ||= known.get(s.id) ?? '';
-      await addPremieres(sets);
+      await addPremieres(sets, portada);
       await markUpcoming(sets);
       cache = { at: Date.now(), sets, live: true };
       return sets;
