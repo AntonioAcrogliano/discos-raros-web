@@ -273,6 +273,13 @@ JUEGOS = {
     'letra': (aire(suma((0, 0.9, campanita(12, 0.3, 0.09)), (0, 0.4, clac(0.02, 3600))), 0.15, 0.3), -17),
     'lanza': (aire(suma((0, 1, tom(140, 0.12)), (0, 0.9, clac(0.05, 1300, 0.01)), (0.01, 0.8, soplido(0.4, 600, 6000))), 0.15, 0.3), -16),
     'multibola': (aire(suma(*[(k * 0.07, 0.8, pan(campanazo(n, 0.5), (-0.6, 0.6)[k % 2])) for k, n in enumerate((12, 15, 19, 24, 27, 31))], (0.42, 1, ancho((0, 3, 7, 12), 0.6, 0.25, 9000)), (0.42, 0.9, bombo()), (0.42, 0.7, lados(gente(1.2), gente(1.2)))), 0.4, 0.35), -13),
+    'jefeDuele': (aire(suma((0, 1, carne(0.8)), (0.02, 1, grito(480, 230, 0.3)), (0, 0.5, campanazo(7, 0.25))), 0.2, 0.3), -13),
+    'jefeCae': (aire(suma((0, 0.9, grito(620, 110, 0.9)), (0.85, 1, bombo(0.6, 42, 220, 0.2)), (0.85, 1, carne(1)), (0.95, 0.8, tacho()), (1.1, 0.6, tacho()), (1.2, 0.4, tacho())), 0.45, 0.35), -11),
+    'jefeHabla': (aire(suma(*[(k * 0.1, 0.9, grito(f, g, 0.1)) for k, (f, g) in enumerate(((230, 290), (300, 210), (250, 260), (340, 180)))]), 0.12, 0.25), -17),
+    'ataque': (aire(suma((0, 0.9, soplido(0.4, 5200, 260)), (0, 1, bombo(0.5, 40, 200, 0.18)), (0, 0.8, caja())), 0.35, 0.35), -13),
+    'rampa': (aire(suma(*[(k * 0.06, 0.7, pan(campanita(n, 0.35, 0.1), -0.8 + k * 0.23)) for k, n in enumerate((0, 3, 7, 10, 12, 15, 19, 24))], (0, 0.5, soplido(0.55, 500, 7000))), 0.35, 0.4), -15),
+    'macetazo': (suma((0, 1, clac(0.05, 1500, 0.012)), *[(k * 0.028, 0.6, tacho(0.09)) for k in range(5)], (0, 0.7, filtro(ruido(0.2), 'bandpass', [900, 5200]) * cae(0.2, 0.04))), -15),
+    'drop': (aire(suma((0, 1, bombo(0.5, 44, 220, 0.18)), (0, 0.9, ancho(MENOR, 0.9, 0.5, 9500)), (0, 0.8, lados(hoover(0, 0.9, 5), hoover(0.07, 0.9, 5))), (0, 0.6, lados(platillo(1.4), platillo(1.4))), (0.1, 1, lados(gente(2.0), gente(2.0)))), 0.5, 0.35), -10.5),
     'parlante': (suma((0, 1, tom(130, 0.18)), (0, 0.8, nudillo()), (0, 0.4, clac(0.04, 900, 0.01))), -17),
 }
 

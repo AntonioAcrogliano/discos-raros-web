@@ -318,6 +318,13 @@ html.escritorio, html.escritorio body { margin: 0; height: 100%; overflow: hidde
 /* Pinball */
 .p-pinball { display: flex; flex-direction: column; overflow: hidden; background: #0f0a1d; }
 .p-pinball .vidas { color: #dfe6f2; }
+.p-pinball .veces { color: #39d5ff; font-size: 22px; font-weight: bold; }
+.p-pinball canvas { image-rendering: pixelated; }
+.p-pinball [hidden] { display: none; }
+.p-pinball .cargando { position: absolute; margin: 0; color: #f9f2e8; }
+.p-pinball .cartel.abajo { top: 72%; }
+.vida-jefe { flex: 1; min-width: 60px; height: 14px; background: #3a0614; border: 3px solid #f9f2e8; outline: 3px solid #120a1c; border-radius: 9px; overflow: hidden; }
+.vida-jefe i { display: block; height: 100%; background: linear-gradient(#ff6a92 40%, #ff004a 40%); transition: width .15s steps(3); }
 
 /* Patova */
 .p-patova { display: flex; flex-direction: column; overflow: hidden; background: #15181f; }
