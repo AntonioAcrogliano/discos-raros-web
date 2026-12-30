@@ -8,7 +8,7 @@ import json, subprocess, sys, wave
 from pathlib import Path
 import numpy as np
 from scipy.signal import butter, lfilter, sosfilt
-from sonidos import RAIZ, SR, T, aplauso, cae, filtro, grito, hoover, nota, sala, scratch, seno, sierra, soplido, sucio, suma, vaiven
+from sonidos import RAIZ, SR, T, aplauso, cae, chico, filtro, grito, hoover, nota, sala, scratch, seno, sierra, soplido, sucio, suma, vaiven
 import sonidos
 
 rng = sonidos.rng = np.random.default_rng(303)
@@ -148,7 +148,8 @@ KITS = {
   'x.......x.......', '..............xx', 'x...x...x...x...', '..xx..xx..xx..xx', 'x...x...x...x...', 'x.......x...x...', '..x...x...x...x.', '.........x.x.x..']),
 }
 
-def listo(x):
+def listo(x, cuanto=0):
+    if cuanto: x = chico(x, cuanto)
     x = filtro(filtro(x, 'highpass', 28), 'lowpass', 17500)
     fin = np.nonzero(np.abs(x) > np.abs(x).max() * 0.004)[0][-1] + 1
     x = x[:fin] * np.minimum(np.arange(fin)[::-1] / 120, 1)
@@ -176,7 +177,8 @@ def tocar(k, son, compases=4):
 if __name__ == '__main__':
     datos, demo = [], []
     for n, k in KITS.items():
-        son = [listo(x) for x in k['f']()]; fila, donde, i = [], [], 0; hueco = np.zeros(int(0.02 * SR))
+        son = [listo(x, .4 if i == 0 else .5 if i == 5 else 0) for i, x in enumerate(k['f']())]  # al bombo y al bajo, armónicos para el celu
+        fila, donde, i = [], [], 0; hueco = np.zeros(int(0.02 * SR))
         for x in son: donde.append([round(i / SR, 4), round(len(x) / SR, 4)]); fila += [x, hueco]; i += len(x) + len(hueco)
         clave = n.lower(); escribe(RAIZ / f'public/sonidos/kit-{clave}.wav', np.concatenate(fila))
         for p in k['pasos']: assert len(p) in (0, 16), (n, p)

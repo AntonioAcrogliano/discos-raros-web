@@ -1,4 +1,4 @@
-import { audioLive, audioNow, drum, gameSound, loadSounds, sfx, unlockAudio } from '../../style-kit/sfx';
+import { audioLive, audioNow, drum, gameSound, loadSounds, unlockAudio } from '../../style-kit/sfx';
 import { KITS } from '../kits';
 import { type Ventana, h } from '../ventanas';
 import { type Actor, alFrente, cartel, esMia, final, pintarRaro, reparto, tuRecord } from './comun';
@@ -114,13 +114,14 @@ export function abrirTrencito(cuerpo: HTMLElement, _v: Ventana) {
     salto = beat;
     const n = gente.length - 1;
     cuantos.textContent = String(n);
-    sfx.grab();
+    // Cada raro que se sube suena un tono más arriba.
+    gameSound('sube', 1, 2 ** ([0, 3, 5, 7, 10][n % 5] / 12));
     navigator.vibrate?.(15);
     bpm = Math.min(200, bpm + 1.6);
     if (n % 5 === 0 && parlantes.length < Math.floor((W * H) / 18)) {
       espera = null;
       const p = libre(5, true);
-      if (p) { parlantes.push({ ...p, desde: beat }); sfx.land(); }
+      if (p) { parlantes.push({ ...p, desde: beat }); gameSound('parlante'); }
     }
     llega();
   };

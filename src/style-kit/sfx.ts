@@ -2,7 +2,7 @@ import { SONIDOS } from './sonidos';
 
 /**
  * Los sonidos del sitio. Los de menú y los de los juegos son propios (los fabrica
- * scripts/sonidos.py) y viajan en dos archivos: menu.wav, que se pide al cargar, y juegos.wav,
+ * scripts/sonidos.py) y viajan en dos archivos: menu.mp3, que se pide al cargar, y juegos.mp3,
  * recién al abrir un juego. La calle y el festejo de la pista se sintetizan acá con WebAudio.
  * Los navegadores no dejan sonar nada hasta el primer click: unlockAudio() se llama en PRESS START.
  */
@@ -74,7 +74,7 @@ export const street = {
   },
   start(level = 1) {
     const ctx = actx;
-    if (!ctx || this.out) return;
+    if (!ctx || this.out || mudo) return;
     const out = (this.out = ctx.createGain());
     out.gain.value = 0;
     out.gain.setTargetAtTime(level, ctx.currentTime, 0.3);
@@ -316,12 +316,37 @@ type Pack = keyof typeof SONIDOS | `kit-${string}`;
 export type GameSound = keyof (typeof SONIDOS)['juegos'];
 type Sound = keyof (typeof SONIDOS)['menu'] | GameSound;
 
+/** Dónde quedó el cero de cada archivo (ver `cero`). */
+const corrido: Partial<Record<Pack, number>> = {};
 const files: Partial<Record<Pack, Promise<ArrayBuffer>>> = {};
 const packs: Partial<Record<Pack, Promise<AudioBuffer | null>>> = {};
 const ready: Partial<Record<Pack, AudioBuffer>> = {};
 const VOLUME = 0.4;
 
 let bus: AudioNode | null = null;
+/**
+ * El MP3 corre todo unos milisegundos, y cada navegador distinto. El archivo arranca con un
+ * chasquido: donde aparece, ahí está el cero de los tiempos de sonidos.ts.
+ */
+function cero(buf: AudioBuffer) {
+  const d = buf.getChannelData(0), hasta = Math.min(d.length, buf.sampleRate * 0.1);
+  for (let i = 0; i < hasta; i++) if (Math.abs(d[i]) > 0.4) return i / buf.sampleRate;
+  return 0;
+}
+
+const MUDO = 'dr-mudo';
+let mudo = false;
+try { mudo = localStorage.getItem(MUDO) === '1'; } catch { /* sin memoria */ }
+/** Los sonidos del sitio (los clics, los juegos, Ritmos), prendidos o apagados. Los videos van aparte. */
+export const sonido = {
+  get mudo() { return mudo; },
+  poner(m: boolean) {
+    mudo = m;
+    try { localStorage.setItem(MUDO, m ? '1' : '0'); } catch { /* sin memoria */ }
+    if (llave && actx) llave.gain.setTargetAtTime(m ? 0 : 0.56, actx.currentTime, 0.01);
+  },
+};
+let llave: GainNode | null = null;
 /** La salida de los sonidos: un tope, para que varios golpes juntos no saturen. */
 function output(ctx: AudioContext) {
   if (bus) return bus;
@@ -332,13 +357,14 @@ function output(ctx: AudioContext) {
   top.attack.value = 0.002;
   top.release.value = 0.12;
   // El compresor sube solo el volumen general: esto lo devuelve a su lugar.
-  g.gain.value = 0.56;
+  g.gain.value = mudo ? 0 : 0.56;
+  llave = g;
   top.connect(g).connect(ctx.destination);
   return (bus = top);
 }
 
 const download = (p: Pack) =>
-  (files[p] ??= fetch(`${import.meta.env.BASE_URL}sonidos/${p}.wav`).then((r) => {
+  (files[p] ??= fetch(`${import.meta.env.BASE_URL}sonidos/${p}.${p in SONIDOS ? 'mp3' : 'wav'}`).then((r) => {
     if (!r.ok) throw new Error(`sonidos: ${r.status}`);
     return r.arrayBuffer();
   }));
@@ -349,7 +375,10 @@ export function loadSounds(p: Pack): Promise<AudioBuffer | null> {
   if (!ctx) return download(p).then(() => null, () => (delete files[p], null));
   return (packs[p] ??= download(p)
     .then((data) => ctx.decodeAudioData(data))
-    .then((buf) => (ready[p] = buf))
+    .then((buf) => {
+      if (p in SONIDOS) corrido[p] = cero(buf);
+      return (ready[p] = buf);
+    })
     // Si falló la bajada, la próxima se intenta de nuevo.
     .catch(() => (delete files[p], delete packs[p], null)));
 }
@@ -366,7 +395,7 @@ function play(name: Sound, vol = 1, rate = 0.97 + Math.random() * 0.06) {
     src.playbackRate.value = rate;
     g.gain.value = vol * VOLUME;
     src.connect(g).connect(output(ctx));
-    src.start(0, at, dur);
+    src.start(0, at + (corrido[p] ?? 0), dur);
   };
   const buf = ready[p];
   if (buf) return go(buf);
@@ -430,6 +459,12 @@ export function drum(g: Golpe): ((cuando: number) => void) | null {
   };
 }
 
+/** Cada "elegir" y cada ventana cae en el acorde que sigue: navegar toca una progresión. */
+let acorde = 0;
+const sigue = () => ((acorde++ % 4) + 1) as 1 | 2 | 3 | 4;
+/** Con qué abre cada programa. Los demás, con el acorde que toque. */
+const ABRE: Record<string, Sound> = { sets: 'abreSets', fotos: 'abreFotos', crear: 'abreCrear', raros: 'abreRaros', chat: 'abreChat', juegos: 'abreJuegos', ritmos: 'abreRitmos', info: 'abreInfo', paint: 'abrePaint', records: 'abreRecords', patova: 'abrePatova', trencito: 'abreTrencito', buscararos: 'abreBuscararos' };
+
 /** Un sonido de los juegos. */
 export const gameSound = (name: GameSound, vol = 1, rate?: number) => play(name, vol, rate);
 
@@ -439,7 +474,7 @@ export const gameSound = (name: GameSound, vol = 1, rate?: number) => play(name,
  */
 function cheer(vol = 0.5) {
   const ctx = actx;
-  if (!ctx || ctx.state !== 'running') return;
+  if (!ctx || ctx.state !== 'running' || mudo) return;
   try {
     const t = ctx.currentTime, out = ctx.createGain();
     out.gain.value = vol;
@@ -492,12 +527,21 @@ export const sfx = {
   /** Mover el cursor del menú: la púa que salta. */
   move: () => play((['pua1', 'pua2', 'pua3'] as const)[Math.floor(Math.random() * 3)]),
   /** Elegir una opción: un golpe de acorde. */
-  select: () => play('elegir'),
+  select: () => play(`elegir${sigue()}`, 1, 1),
   /** Volver / cancelar: un scratch cortito para atrás. */
   back: () => play('volver'),
-  /** Se abre y se cierra una ventana. */
-  open: () => play('abrir'),
+  /** Se abre y se cierra una ventana (`programa`: cada uno abre con lo suyo). */
+  open: (programa = '') => play(ABRE[programa] ?? `abrir${sigue()}`, 1, 1),
   close: () => play('cerrar'),
+  /** La ventana se guarda en la barra, y vuelve. */
+  min: () => play('bajar'),
+  up: () => play('subir'),
+  /** La cámara de fotos. */
+  photo: () => play('foto', 1, 1),
+  /** Llegó un mensaje al chat. */
+  message: () => play('mensaje', 1, 1),
+  /** Raros haciendo el robot. */
+  robot: () => play('robot'),
   /** No se puede: cencerro. `step` lo sube por la escala (para una tanda de errores). */
   error: (step = 0) => play('error', 1, 2 ** ([0, 3, 5, 7, 10][step % 5] / 12 + Math.floor(step / 5))),
   /** PRESS START, entrar, guardar: scratch y acordes. */

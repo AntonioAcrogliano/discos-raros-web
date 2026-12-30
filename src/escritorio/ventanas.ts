@@ -92,15 +92,19 @@ function cerrar(a: Abierta) {
 }
 
 function crear(p: Programa, resto: string): Abierta {
-  sfx.open();
+  sfx.open(p.id);
   const txt = h('span', { className: 'txt' }, p.titulo);
-  const mini = (cls: string, label: string, run: () => void) => h('button', { type: 'button', className: `ctl ${cls}`, 'aria-label': label, onclick: () => { (cls === 'x' ? sfx.close : sfx.back)(); run(); } });
+  const mini = (cls: string, label: string, run: () => void) => h('button', { type: 'button', className: `ctl ${cls}`, 'aria-label': label, onclick: () => { (cls === 'x' ? sfx.close : cls === 'min' ? sfx.min : sfx.up)(); run(); } });
   const barra = h('header', { className: 'barra' }, img(p.icono), txt,
     mini('min', 'Minimizar', () => minimizar(a)), mini('max', 'Maximizar', () => marco.classList.toggle('grande')), mini('x', 'Cerrar', () => cerrar(a)));
   const cuerpo = h('div', { className: `cuerpo p-${p.id}` });
   const marco = h('section', { className: 'ventana', role: 'dialog', tabIndex: -1, 'aria-label': p.titulo }, barra, cuerpo);
   const btxt = h('span', {}, p.titulo);
-  const boton = h('button', { type: 'button', className: 'tarea', title: p.titulo, onclick: () => (marco.hidden || !marco.classList.contains('activa') ? ir(a.resto ? `${p.id}/${a.resto}` : p.id) : minimizar(a)) }, img(p.icono), btxt);
+  const boton = h('button', { type: 'button', className: 'tarea', title: p.titulo, onclick: () => {
+    if (!marco.hidden && marco.classList.contains('activa')) { sfx.min(); return minimizar(a); }
+    sfx.up();
+    ir(a.resto ? `${p.id}/${a.resto}` : p.id);
+  } }, img(p.icono), btxt);
   const W = innerWidth, H = innerHeight - 40, w = Math.min(p.w, W - 24), alto = Math.min(p.h, H - 24);
   corrida = (corrida + 1) % 6;
   Object.assign(marco.style, { width: `${w}px`, height: `${alto}px`, left: `${Math.max(8, Math.min(W - w - 8, (W - w) / 2 + (corrida - 2) * 26))}px`, top: `${Math.max(6, Math.min(H - alto - 6, (H - alto) / 2 + (corrida - 2) * 20))}px` });

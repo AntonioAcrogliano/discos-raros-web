@@ -1,5 +1,5 @@
 import { type Look, randomLook } from '../../../shared/look';
-import { gameSound, loadSounds, sfx, unlockAudio } from '../../style-kit/sfx';
+import { gameSound, loadSounds, unlockAudio } from '../../style-kit/sfx';
 import { Estudio } from '../estudio';
 import { type Ventana, h } from '../ventanas';
 import { alFrente, cartel, esMia, final, tuRecord } from './comun';
@@ -84,7 +84,7 @@ export function abrirPatova(cuerpo: HTMLElement, _v: Ventana) {
   const siguiente = () => {
     // Cada seis en la fila cambia la lista, y ese primero se mira con más calma.
     const cambio = puntos > 0 && puntos % 6 === 0 && desde !== puntos;
-    if (cambio) { desde = puntos; sumarRegla(); sfx.error(2); }
+    if (cambio) { desde = puntos; sumarRegla(); gameSound('regla'); }
     verLista(cambio);
     // Nunca más de tres seguidos iguales.
     let mal = Math.random() < 0.5;
@@ -107,7 +107,7 @@ export function abrirPatova(cuerpo: HTMLElement, _v: Ventana) {
     estado = 'se va';
     if (bien) {
       cuantos.textContent = String(++puntos);
-      pasa ? gameSound('vinilo', 0.5) : sfx.fling();
+      pasa ? gameSound('pasa') : gameSound('afuera');
     } else {
       pifias++;
       verVidas();

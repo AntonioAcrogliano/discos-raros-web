@@ -91,6 +91,7 @@ export function montarPaint(fondo: HTMLElement) {
 
   /** El escritorio como se ve (sin íconos ni ventanas), con el dibujo arriba. */
   const foto = async () => {
+    sfx.photo();
     const f = fondo.getBoundingClientRect(), k = Math.max(1, 1080 / f.width), c = h('canvas');
     c.width = Math.round(f.width * k);
     c.height = Math.round(f.height * k);
@@ -141,7 +142,7 @@ export function montarPaint(fondo: HTMLElement) {
   ver();
   const segun = () => {
     const si = location.hash === '#/paint';
-    if (si && herramientas.hidden) sfx.open();
+    if (si && herramientas.hidden) sfx.open('paint');
     herramientas.hidden = !si;
     document.documentElement.classList.toggle('pintando', si);
   };

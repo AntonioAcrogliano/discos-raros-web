@@ -1,4 +1,4 @@
-import { gameSound, sfx } from '../../style-kit/sfx';
+import { gameSound, loadSounds, sfx } from '../../style-kit/sfx';
 import { type Ventana, h } from '../ventanas';
 import { type Actor, aLaTabla, alFrente, pintarRaro, reparto, resultado } from './comun';
 
@@ -14,6 +14,7 @@ const NIVELES = [
 interface Casilla { b: HTMLButtonElement; raro: boolean; abierta: boolean; bandera: boolean; cerca: number }
 
 export function abrirBuscararos(cuerpo: HTMLElement, _v: Ventana) {
+  void loadSounds('juegos');
   let nivel = 0, W = 9, H = 9, casillas: Casilla[] = [], estado: 'nuevo' | 'juega' | 'gana' | 'pierde' = 'nuevo';
   let marcando = false, tiempo = 0, quedan = 0, elenco: Actor[] = [], cerrado = false, bailan: { c: HTMLCanvasElement; a: Actor }[] = [];
   const faltan = h('output', { 'aria-label': 'Raros sin marcar' }), reloj = h('output', { 'aria-label': 'Segundos' });
@@ -42,7 +43,7 @@ export function abrirBuscararos(cuerpo: HTMLElement, _v: Ventana) {
     if (c.abierta || estado === 'gana' || estado === 'pierde') return;
     c.bandera = !c.bandera;
     c.b.classList.toggle('marcada', c.bandera);
-    c.bandera ? sfx.grab() : sfx.back();
+    c.bandera ? gameSound('bandera') : sfx.back();
     nombrar(c, i);
     ver();
   };
@@ -64,6 +65,7 @@ export function abrirBuscararos(cuerpo: HTMLElement, _v: Ventana) {
     }
     const mal = cola.find((x) => casillas[x].raro);
     if (mal !== undefined) return perder(mal);
+    const antes = quedan;
     while (cola.length) {
       const k = cola.pop()!, x = casillas[k];
       if (x.abierta || x.bandera) continue;
@@ -74,7 +76,8 @@ export function abrirBuscararos(cuerpo: HTMLElement, _v: Ventana) {
       nombrar(x, k);
     }
     if (!quedan) return ganar();
-    sfx.move();
+    // Uno solo hace "pop"; si se abre un claro, una tanda de burbujas.
+    antes - quedan > 4 ? gameSound('oleada') : gameSound('revela', 1, 0.9 + Math.random() * 0.3);
     ver();
   };
   const ganar = () => {
@@ -103,7 +106,7 @@ export function abrirBuscararos(cuerpo: HTMLElement, _v: Ventana) {
       bailan.push({ c: lienzo, a });
       if (k === i) dice.textContent = a.nombre ? `${a.nombre}: "${a.frase || 'Me encontraste'}"` : '¡Me encontraste!';
     });
-    gameSound('ko', 0.7);
+    gameSound('boom');
     ver();
   };
 
